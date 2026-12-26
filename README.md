@@ -2,6 +2,16 @@
 
 A privacy-first, **100% on-device** iOS finance tracker with monthly budget goals, home/lock screen widgets, camera bill scanning (VisionKit + Vision OCR), and AI-powered bank/UPI SMS tracking.
 
+## Screenshots
+
+| Overview | Activity | Goals |
+| :---: | :---: | :---: |
+| <img src="screenshots/overview.png" width="220" alt="Overview" /> | <img src="screenshots/activity.png" width="220" alt="Activity" /> | <img src="screenshots/goals.png" width="220" alt="Goals" /> |
+
+| Settings | Scan / Paste SMS |
+| :---: | :---: |
+| <img src="screenshots/settings.png" width="220" alt="Settings" /> | <img src="screenshots/paste_sms.png" width="220" alt="Paste SMS" /> |
+
 ## Key Features
 - **Monthly goals & safe-to-spend pace**: Overall limit and optional per-category limits that carry forward automatically.
 - **Widgets**: Small, Medium, Large home screen widgets plus Circular, Rectangular, and Inline lock screen widgets with animated ring fills, mood badges, and numeric rolling transitions.
