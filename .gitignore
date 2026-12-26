@@ -18,6 +18,9 @@ Local.xcconfig
 # macOS
 .DS_Store
 
+# External / non-repo docs (LinkedIn drafts, cover banners)
+external_docs/
+
 # SwiftPM local caches
 .swiftpm/
 .build/
