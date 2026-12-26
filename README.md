@@ -12,6 +12,10 @@ A privacy-first, **100% on-device** iOS finance tracker with monthly budget goal
 | :---: | :---: |
 | <img src="screenshots/settings.png" width="220" alt="Settings" /> | <img src="screenshots/paste_sms.png" width="220" alt="Paste SMS" /> |
 
+| Widgets (Light) | Widgets (Dark) |
+| :---: | :---: |
+| <img src="screenshots/widgets_light.png" width="220" alt="Widgets Light Mode" /> | <img src="screenshots/widgets_dark.png" width="220" alt="Widgets Dark Mode" /> |
+
 ## Architecture
 
 <img src="screenshots/architecture_diagram.png" width="100%" alt="AI Finance Planner System Architecture" />
