@@ -1,0 +1,143 @@
+name: FinancePlanner
+options:
+  bundleIdPrefix: com.techiewithbeard
+  deploymentTarget:
+    iOS: "27.0"
+  createIntermediateGroups: true
+  developmentLanguage: en
+
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
+    SWIFT_APPROACHABLE_CONCURRENCY: YES
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+    CODE_SIGN_STYLE: Automatic
+    DEVELOPMENT_TEAM: ""
+    TARGETED_DEVICE_FAMILY: "1"
+
+packages:
+  MLXSwiftLM:
+    url: https://github.com/ml-explore/mlx-swift-lm
+    from: "3.33.0"
+  SwiftHuggingFace:
+    url: https://github.com/huggingface/swift-huggingface
+    from: "0.9.0"
+  SwiftTransformers:
+    url: https://github.com/huggingface/swift-transformers
+    from: "1.3.0"
+
+targets:
+  FinancePlanner:
+    type: application
+    platform: iOS
+    sources:
+      - path: App
+      - path: Shared
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: Finance Planner
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        NSCameraUsageDescription: Scan bills and receipts to log expenses automatically. Images are processed on device.
+        NSPhotoLibraryUsageDescription: Import photos of bills and receipts to log expenses. Images are processed on device.
+        UIBackgroundModes:
+          - processing
+          - fetch
+        BGTaskSchedulerPermittedIdentifiers:
+          - com.techiewithbeard.financeplanner.scan-pending
+        CFBundleURLTypes:
+          - CFBundleURLName: com.techiewithbeard.financeplanner
+            CFBundleURLSchemes: [financeplanner]
+    entitlements:
+      path: App/FinancePlanner.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.com.techiewithbeard.financeplanner
+        com.apple.developer.kernel.increased-memory-limit: true
+    dependencies:
+      - target: FinanceWidgetExtension
+      - package: MLXSwiftLM
+        product: MLXLLM
+      - package: MLXSwiftLM
+        product: MLXLMCommon
+      - package: MLXSwiftLM
+        product: MLXHuggingFace
+      - package: MLXSwiftLM
+        product: MLXFoundationModels
+      - package: SwiftHuggingFace
+        product: HuggingFace
+      - package: SwiftTransformers
+        product: Tokenizers
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.techiewithbeard.financeplanner
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+
+  FinanceWidgetExtension:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Widget
+      - path: Shared
+    info:
+      path: Widget/Info.plist
+      properties:
+        CFBundleDisplayName: Finance Planner
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    entitlements:
+      path: Widget/FinanceWidget.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.com.techiewithbeard.financeplanner
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.techiewithbeard.financeplanner.widget
+        SKIP_INSTALL: YES
+
+  FinancePlannerTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: Tests
+    dependencies:
+      - target: FinancePlanner
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: com.techiewithbeard.financeplanner.tests
+        SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
+
+  FinancePlannerUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: UITests
+    dependencies:
+      - target: FinancePlanner
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: com.techiewithbeard.financeplanner.uitests
+        SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
+
+schemes:
+  FinancePlanner:
+    build:
+      targets:
+        FinancePlanner: all
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - FinancePlannerTests
+        - FinancePlannerUITests

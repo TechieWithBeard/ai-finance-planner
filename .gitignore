@@ -1,0 +1,23 @@
+# Xcode / Build artifacts
+.DerivedData/
+build/
+DerivedData/
+*.ipa
+*.dSYM.zip
+*.dSYM
+
+# User & local config
+*.xcuserdata
+xcuserdata/
+*.xccheckout
+*.moved-aside
+Local.xcconfig
+.env
+.env.*
+
+# macOS
+.DS_Store
+
+# SwiftPM local caches
+.swiftpm/
+.build/

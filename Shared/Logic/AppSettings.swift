@@ -1,0 +1,65 @@
+import Foundation
+
+/// Which on-device ML/AI engine performs extraction and categorization.
+nonisolated enum AIEngineChoice: String, CaseIterable, Identifiable, Sendable {
+    case automatic
+    case appleIntelligence
+    case mlx
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .automatic: "Automatic (AI)"
+        case .appleIntelligence: "Apple Intelligence"
+        case .mlx: "MLX local model"
+        }
+    }
+
+    var detail: String {
+        switch self {
+        case .automatic: "Uses Apple Intelligence if available, otherwise your downloaded MLX model. No hardcoded rules."
+        case .appleIntelligence: "Apple's ~3B on-device Foundation Model. Zero download."
+        case .mlx: "Open-weights model running locally on GPU via MLX. Requires a one-time download."
+        }
+    }
+}
+
+/// Settings shared between the app, intents and widget via App Group defaults.
+nonisolated enum AppSettings {
+    static var defaults: UserDefaults { UserDefaults(suiteName: SharedStore.appGroup) ?? .standard }
+
+    enum Key {
+        static let currencyCode = "currencyCode"
+        static let aiEngine = "aiEngine"
+        static let mlxModelID = "mlxModelID"
+        static let onboarded = "onboarded"
+        static let backgroundScanEnabled = "backgroundScanEnabled"
+        static let backgroundScanChargingOnly = "backgroundScanChargingOnly"
+    }
+
+    static var currencyCode: String {
+        get { defaults.string(forKey: Key.currencyCode) ?? "INR" }
+        set { defaults.set(newValue, forKey: Key.currencyCode) }
+    }
+
+    static var aiEngine: AIEngineChoice {
+        get { defaults.string(forKey: Key.aiEngine).flatMap(AIEngineChoice.init(rawValue:)) ?? .automatic }
+        set { defaults.set(newValue.rawValue, forKey: Key.aiEngine) }
+    }
+
+    static var mlxModelID: String {
+        get { defaults.string(forKey: Key.mlxModelID) ?? "mlx-community/Qwen3-1.7B-4bit" }
+        set { defaults.set(newValue, forKey: Key.mlxModelID) }
+    }
+
+    static var backgroundScanEnabled: Bool {
+        get { defaults.object(forKey: Key.backgroundScanEnabled) as? Bool ?? true }
+        set { defaults.set(newValue, forKey: Key.backgroundScanEnabled) }
+    }
+
+    static var backgroundScanChargingOnly: Bool {
+        get { defaults.bool(forKey: Key.backgroundScanChargingOnly) }
+        set { defaults.set(newValue, forKey: Key.backgroundScanChargingOnly) }
+    }
+}
