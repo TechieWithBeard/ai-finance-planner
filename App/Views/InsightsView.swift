@@ -87,15 +87,27 @@ struct InsightsView: View {
                         .font(.subheadline.bold())
                         .foregroundStyle(.primary)
                     ForEach(Array(advice.tips.enumerated()), id: \.offset) { index, tip in
-                        HStack(alignment: .top, spacing: DS.Spacing.xs) {
-                            Text("\(index + 1)")
-                                .font(.caption2.bold())
-                                .foregroundStyle(.white)
-                                .frame(width: 20, height: 20)
-                                .background(DS.Palette.brand, in: .circle)
-                            Text(tip)
-                                .font(.subheadline)
-                                .foregroundStyle(.primary.opacity(0.9))
+                        VStack(alignment: .leading, spacing: 5) {
+                            HStack(alignment: .top, spacing: DS.Spacing.xs) {
+                                Text("\(index + 1)")
+                                    .font(.caption2.bold())
+                                    .foregroundStyle(.white)
+                                    .frame(width: 20, height: 20)
+                                    .background(DS.Palette.brand, in: .circle)
+                                Text(tip.suggestion)
+                                    .font(.subheadline.weight(.medium))
+                                    .foregroundStyle(.primary)
+                            }
+                            HStack(alignment: .top, spacing: 6) {
+                                Image(systemName: "info.circle")
+                                    .font(.caption2)
+                                    .foregroundStyle(DS.Palette.brand)
+                                    .padding(.top, 2)
+                                Text("Why: \(tip.why)")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                            .padding(.leading, 28)
                         }
                     }
                     if let engine = coachResult?.engineUsed {

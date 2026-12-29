@@ -5,13 +5,22 @@ import FoundationModels
 import MLXFoundationModels
 #endif
 
+@Generable(description: "One actionable savings suggestion with its exact data-backed justification.")
+nonisolated struct CoachTip {
+    @Guide(description: "One short, specific, actionable suggestion (max 16 words).")
+    var suggestion: String
+
+    @Guide(description: "Short justification explaining WHY this tip matters using ONLY the exact verified numbers from the provided stats.")
+    var why: String
+}
+
 @Generable(description: "Concise, practical personal finance coaching based on verified spending stats.")
 nonisolated struct SpendingCoachAdvice {
     @Guide(description: "One short encouraging headline summarizing the user's spending pattern (max 12 words).")
     var headline: String
 
-    @Guide(description: "Exactly 3 short, specific, actionable suggestions to save money or improve habits based only on the provided numbers.")
-    var tips: [String]
+    @Guide(description: "Exactly 3 short, specific, actionable suggestions, each with a 'why' justification citing the verified stats.")
+    var tips: [CoachTip]
 }
 
 struct CoachResult: Sendable {
@@ -26,8 +35,8 @@ enum InsightsCoach {
     private static let instructions = """
         You are a warm, practical personal finance coach. \
         You are given verified spending statistics computed by code—never invent or alter any number. \
-        Give concise, realistic suggestions tailored to the user's top categories, merchants, and peak spending time. \
-        Keep each tip under 18 words and strictly actionable.
+        For each suggestion, provide a concise 'why' justification that cites the exact verified number (amount, percentage, merchant count, or peak time) behind your recommendation. \
+        Keep each suggestion under 16 words and each 'why' under 22 words.
         """
 
     static func generateAdvice(from snapshot: InsightsSnapshot, currentMonth: MonthSummary) async -> CoachResult {
