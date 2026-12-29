@@ -47,9 +47,16 @@ struct DashboardView: View {
             .navigationTitle("Overview")
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
+                    Button { router.sheet = .ask } label: {
+                        Image(systemName: "sparkles")
+                    }
+                    .accessibilityLabel("Ask AI")
+                }
+                ToolbarItem(placement: .topBarTrailing) {
                     Menu {
                         Button("Scan a bill", systemImage: "doc.text.viewfinder") { router.sheet = .scan }
                         Button("Paste bank SMS", systemImage: "message") { router.sheet = .pasteSMS }
+                        Button("Ask your spends", systemImage: "sparkles") { router.sheet = .ask }
                         Button("Add manually", systemImage: "square.and.pencil") { router.sheet = .add }
                     } label: {
                         Image(systemName: "plus")
@@ -310,7 +317,11 @@ struct EntryRow: View {
                 }
                 HStack(spacing: 4) {
                     Image(systemName: entry.source.symbol)
-                    Text(entry.date, format: .dateTime.day().month(.abbreviated).hour().minute())
+                    if Self.isMidnight(entry.date) {
+                        Text(entry.date, format: .dateTime.day().month(.abbreviated))
+                    } else {
+                        Text(entry.date, format: .dateTime.day().month(.abbreviated).hour().minute())
+                    }
                 }
                 .font(.caption)
                 .foregroundStyle(.secondary)
@@ -322,5 +333,10 @@ struct EntryRow: View {
                 .foregroundStyle(entry.kind == .credit ? DS.Palette.onTrack : .primary)
         }
         .contentShape(.rect)
+    }
+
+    private static func isMidnight(_ date: Date) -> Bool {
+        let comps = Calendar.current.dateComponents([.hour, .minute, .second], from: date)
+        return comps.hour == 0 && comps.minute == 0 && comps.second == 0
     }
 }

@@ -47,6 +47,7 @@ final class AIService {
         For bills/receipts, pick the final grand total / net payable (not subtotal or tax). \
         For UPI messages, the merchant is the payee name or VPA handle (without @domain). \
         Return account (e.g. *1234 or XX1234) and available balance/limit when present, else empty/0. \
+        Indian bank SMS dates are DD/MM/YY or DD-MM-YY (day first, e.g. 26/12/26 -> 2026-12-26). Copy the exact date from the text; return empty string if no date appears. Never substitute today's date. \
         Set isTransaction=false ONLY for OTPs, payment due reminders, promotional offers, failed, declined, or future scheduled debits.
         """
 

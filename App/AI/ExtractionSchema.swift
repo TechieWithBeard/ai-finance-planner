@@ -20,7 +20,7 @@ nonisolated struct ExtractedTransaction {
     @Guide(description: "Best spending category.", .anyOf(SpendCategory.allCases.map(\.rawValue)))
     var category: String
 
-    @Guide(description: "Transaction date as YYYY-MM-DD, or empty string if not present.")
+    @Guide(description: "Exact transaction date from the text converted to YYYY-MM-DD. Indian bank SMS use DD/MM/YY or DD-MM-YY (day first, e.g. 26/12/26 -> 2026-12-26, 05/12/26 -> 2026-12-05). Never guess or invent today's date; return empty string if no date appears in the text.")
     var date: String
 
     @Guide(description: "Masked account or card hint such as XX1234, or empty string if not present.")
@@ -69,14 +69,8 @@ nonisolated struct ExtractionResult: Sendable {
 extension ExtractedTransaction {
     nonisolated func toParsed() -> ParsedTransaction? {
         guard isTransaction, amount.isFinite, amount > 0 else { return nil }
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "en_US_POSIX")
-        f.dateFormat = "yyyy-MM-dd"
         let kind: EntryKind = direction == "credit" ? .credit : .debit
-        let parsedDate = f.date(from: date).flatMap { d -> Date? in
-            let delta = d.timeIntervalSinceNow
-            return (delta < 2 * 86_400 && delta > -400 * 86_400) ? d : nil
-        }
+        let parsedDate = Self.parseDateString(date)
         let trimmedMerchant = merchant.trimmingCharacters(in: .whitespacesAndNewlines)
         let trimmedAccount = account.trimmingCharacters(in: .whitespacesAndNewlines)
         return ParsedTransaction(
@@ -88,5 +82,31 @@ extension ExtractedTransaction {
             balance: (balance.isFinite && balance > 0) ? balance : nil,
             category: SpendCategory(fuzzy: category),
             confidence: 0.92)
+    }
+
+    /// Parses YYYY-MM-DD and common Indian bank SMS date formats (day-first).
+    nonisolated static func parseDateString(_ raw: String) -> Date? {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        let formats = [
+            "yyyy-MM-dd",
+            "dd/MM/yyyy", "dd/MM/yy",
+            "dd-MM-yyyy", "dd-MM-yy",
+            "dd-MMM-yyyy", "dd-MMM-yy",
+            "dd MMM yyyy", "dd MMM yy",
+        ]
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.timeZone = .current
+        for fmt in formats {
+            f.dateFormat = fmt
+            if let d = f.date(from: trimmed) {
+                let delta = d.timeIntervalSinceNow
+                if delta < 2 * 86_400 && delta > -400 * 86_400 {
+                    return d
+                }
+            }
+        }
+        return nil
     }
 }

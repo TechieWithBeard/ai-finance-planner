@@ -24,10 +24,10 @@ struct FinancePlannerApp: App {
 /// Lightweight navigation state + deep links from widgets (financeplanner://scan, add, sms, goals).
 @Observable
 final class AppRouter {
-    enum Tab: Hashable { case overview, activity, goals, settings }
+    enum Tab: Hashable { case overview, activity, insights, goals, settings }
 
     enum Sheet: Identifiable {
-        case scan, add, pasteSMS
+        case scan, add, pasteSMS, ask
         var id: Self { self }
     }
 
@@ -40,6 +40,7 @@ final class AppRouter {
         case "scan": sheet = .scan
         case "add": sheet = .add
         case "sms": sheet = .pasteSMS
+        case "ask": sheet = .ask
         case "goals": tab = .goals
         case "activity": tab = .activity
         case "settings": tab = .settings
@@ -62,6 +63,9 @@ struct RootView: View {
             Tab("Activity", systemImage: "list.bullet.rectangle.fill", value: AppRouter.Tab.activity) {
                 TransactionsView()
             }
+            Tab("Insights", systemImage: "chart.bar.xaxis", value: AppRouter.Tab.insights) {
+                InsightsView()
+            }
             Tab("Goals", systemImage: "target", value: AppRouter.Tab.goals) {
                 GoalsView()
             }
@@ -74,6 +78,7 @@ struct RootView: View {
             case .scan: ScanBillView()
             case .add: NavigationStack { EntryEditorView(draft: EntryDraft()) }
             case .pasteSMS: PasteSMSView()
+            case .ask: AskFinanceView()
             }
         }
         .onChange(of: scenePhase, initial: true) { _, phase in

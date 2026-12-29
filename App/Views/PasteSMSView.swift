@@ -125,9 +125,15 @@ struct PasteSMSView: View {
                                             .font(.subheadline.weight(.semibold))
                                             .foregroundStyle(.primary)
                                             .lineLimit(1)
-                                        Text("\(item.parsed.category.title) · \(item.engineUsed)")
-                                            .font(.caption)
-                                            .foregroundStyle(.secondary)
+                                        HStack(spacing: 4) {
+                                            if let d = item.parsed.date {
+                                                Text(d, format: .dateTime.day().month(.abbreviated))
+                                                Text("·")
+                                            }
+                                            Text("\(item.parsed.category.title) · \(item.engineUsed)")
+                                        }
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
                                     }
                                     Spacer()
                                     Text((item.parsed.kind == .credit ? "+" : "−") + Money.format(item.parsed.amount))

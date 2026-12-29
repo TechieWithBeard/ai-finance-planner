@@ -36,6 +36,7 @@ nonisolated enum AppSettings {
         static let onboarded = "onboarded"
         static let backgroundScanEnabled = "backgroundScanEnabled"
         static let backgroundScanChargingOnly = "backgroundScanChargingOnly"
+        static let shortcutShareURL = "shortcutShareURL"
     }
 
     static var currencyCode: String {
@@ -61,5 +62,10 @@ nonisolated enum AppSettings {
     static var backgroundScanChargingOnly: Bool {
         get { defaults.bool(forKey: Key.backgroundScanChargingOnly) }
         set { defaults.set(newValue, forKey: Key.backgroundScanChargingOnly) }
+    }
+
+    static var shortcutShareURL: String {
+        get { defaults.string(forKey: Key.shortcutShareURL) ?? "" }
+        set { defaults.set(newValue, forKey: Key.shortcutShareURL) }
     }
 }

@@ -5,7 +5,7 @@ import WidgetKit
 /// SwiftData container stored in the App Group so the app, App Intents and widgets share one database.
 nonisolated enum SharedStore {
     static let appGroup = "group.com.techiewithbeard.financeplanner"
-    static let schema = Schema([LedgerEntry.self, BudgetGoal.self])
+    static let schema = Schema([LedgerEntry.self, BudgetGoal.self, TransactionEmbedding.self])
 
     static let container: ModelContainer = makeContainer()
 
