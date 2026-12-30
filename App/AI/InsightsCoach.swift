@@ -19,7 +19,7 @@ nonisolated struct SpendingCoachAdvice {
     @Guide(description: "One short encouraging headline summarizing the user's spending pattern (max 12 words).")
     var headline: String
 
-    @Guide(description: "Exactly 3 short, specific, actionable suggestions, each with a 'why' justification citing the verified stats.")
+    @Guide(description: "1 to 3 short, specific, actionable suggestions—ONLY as many as genuinely supported by the provided actionable items. Never invent filler tips.")
     var tips: [CoachTip]
 }
 
@@ -35,14 +35,11 @@ enum InsightsCoach {
     private static let instructions = """
         You are a careful, practical personal finance coach. \
         Strict grounding rules:
-        - Use ONLY the exact numbers, categories, and relationships explicitly given in the stats.
-        - NEVER claim a merchant belongs to a category other than the one shown in [brackets] next to it.
-        - NEVER link a merchant to a time of day unless that link is explicitly stated.
-        - Focus cutback tips ONLY on discretionary & REPEAT habits (count >= 2, like Food & Dining delivery).
-        - NEVER tell the user to cut, batch, or "reduce to 1x" a merchant that is already 1x, or essential categories like Rent, Bills & Utilities (e.g. gas/electricity/internet), Health, or Education.
-        - Do NOT invent savings targets (like "save ₹X" where ₹X is the total spend).
-        - Each 'why' must cite only verified facts verbatim (no guessed causation).
-        Keep each suggestion under 16 words and each 'why' under 20 words.
+        - Use ONLY the exact numbers, categories, and relationships explicitly given.
+        - Write 1 to 3 tips—only for items listed under 'Actionable repeat habits' or 'Top discretionary category'. Never invent filler tips.
+        - NEVER say a merchant is a "delivery" app or happened at a certain time of day unless explicitly written.
+        - NEVER claim two different merchants are both "highest".
+        - Keep each suggestion under 14 words and each 'why' under 18 words, citing only provided facts.
         """
 
     static func generateAdvice(from snapshot: InsightsSnapshot, currentMonth: MonthSummary) async -> CoachResult {
@@ -63,10 +60,19 @@ enum InsightsCoach {
             )
         }
 
-        let topCatsText = snapshot.topCategories.prefix(3)
+        // Pre-filter in Swift: exclude essential categories & 1x merchants so the ~3B model never fabricates filler tips.
+        let essential: Set<SpendCategory> = [.rent, .bills, .fuel, .groceries, .health, .education]
+        let discretionaryCats = snapshot.topCategories
+            .filter { guard let c = $0.category else { return false }; return !essential.contains(c) }
+            .prefix(2)
+        let repeatMerchants = snapshot.topMerchants
+            .filter { $0.count >= 2 && ($0.category.map { !essential.contains($0) } ?? true) }
+            .prefix(3)
+
+        let topCatsText = discretionaryCats
             .map { "\($0.name): \(Money.format($0.total)) (\(Int(($0.share * 100).rounded()))% of spend, \($0.count)x)" }
             .joined(separator: "; ")
-        let topMerchantsText = snapshot.topMerchants.prefix(4)
+        let repeatText = repeatMerchants
             .map { "\($0.name) [\($0.category?.title ?? "Other")]: \(Money.format($0.total)) (\($0.count)x)" }
             .joined(separator: "; ")
         let peakText: String = {
@@ -77,15 +83,13 @@ enum InsightsCoach {
         let goalText = currentMonth.goal.map { Money.format($0) } ?? "No monthly limit set"
 
         let prompt = """
-            Verified spending facts (do not cross-link categories, merchants, or times unless stated here):
+            Verified actionable spending facts (1x visits and essential bills/fuel/rent/health/education are intentionally excluded):
             - Total spent this month: \(Money.format(currentMonth.spent))
             - Monthly budget limit: \(goalText)
-            - Total debit transactions: \(snapshot.debitCount)
-            - Top categories: \(topCatsText.isEmpty ? "None" : topCatsText)
-            - Top merchants with their exact category: \(topMerchantsText.isEmpty ? "None" : topMerchantsText)
-            - Peak spending window: \(peakText)
-            - Active months tracked: \(snapshot.activeMonthCount)
-            Write 1 short headline and 3 realistic tips with strictly factual 'why' reasons.
+            - Top discretionary categories: \(topCatsText.isEmpty ? "None yet" : topCatsText)
+            - Actionable repeat habits (2x+ visits only): \(repeatText.isEmpty ? "None yet" : repeatText)
+            - Peak spending window (overall, NOT tied to any specific merchant): \(peakText)
+            Provide 1 short headline and 1 to 3 strictly grounded tips.
             """
 
         do {

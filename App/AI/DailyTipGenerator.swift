@@ -84,7 +84,7 @@ enum DailyTipGenerator {
 
         let monthSummary = BudgetCalculator.summary(for: .now, entries: entries, goals: goals)
         let repeatMerchants = snapshot.topMerchants
-            .filter { $0.count >= 2 && $0.category != .bills && $0.category != .rent && $0.category != .health && $0.category != .education }
+            .filter { $0.count >= 2 && $0.category != .bills && $0.category != .rent && $0.category != .fuel && $0.category != .groceries && $0.category != .health && $0.category != .education }
             .prefix(4)
             .map { "\($0.name) [\($0.category?.title ?? "Other")]: \(Money.format($0.total)) (\($0.count)x)" }
             .joined(separator: "; ")
