@@ -227,7 +227,7 @@ final class AIService {
 
     func mlxModel(for id: String) -> MLXLanguageModel {
         if let model = mlxModels[id] { return model }
-        let model = #huggingFaceLanguageModel(configuration: configuration(for: id), capabilities: [.guidedGeneration])
+        let model = #huggingFaceLanguageModel(configuration: configuration(for: id), capabilities: [.guidedGeneration, .toolCalling])
         mlxModels[id] = model
         return model
     }

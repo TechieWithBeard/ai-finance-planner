@@ -8,6 +8,7 @@ struct DashboardView: View {
     @Query private var goals: [BudgetGoal]
     @State private var monthOffset = 0
     @State private var editing: LedgerEntry?
+    @State private var pledgeState = PledgeState.load()
 
     private var monthDate: Date {
         Calendar.current.date(byAdding: .month, value: monthOffset, to: .now) ?? .now
@@ -35,6 +36,11 @@ struct DashboardView: View {
                     monthPicker
                     HeroCard(summary: summary)
                     QuickActions()
+                    if pledgeState.activePledge != nil || pledgeState.pendingCelebration != nil {
+                        DailyPledgeCard(state: $pledgeState)
+                    } else if let tip = AppSettings.todaysTip {
+                        DailyTipCard(tip: tip, engine: AppSettings.dailyTipEngine)
+                    }
                     if reviewCount > 0 { reviewBanner }
                     if !monthEntries.isEmpty { PaceChart(entries: monthEntries.map(\.snapshot), summary: summary) }
                     CategoryBreakdown(categories: summary.categories)
@@ -65,6 +71,10 @@ struct DashboardView: View {
             }
             .sheet(item: $editing) { entry in
                 NavigationStack { EntryEditorView(draft: EntryDraft(entry: entry), existing: entry) }
+            }
+            .onAppear { pledgeState = PledgeState.load() }
+            .onReceive(NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification)) { _ in
+                pledgeState = PledgeState.load()
             }
         }
     }
@@ -180,6 +190,32 @@ private struct HeroCard: View {
                         DSMetricTile(label: "Projected", value: Money.format(summary.projectedSpend.rounded(), compact: true))
                         DSMetricTile(label: "Days left", value: "\(summary.daysLeft)")
                     }
+                }
+                Spacer(minLength: 0)
+            }
+        }
+    }
+}
+
+private struct DailyTipCard: View {
+    let tip: String
+    let engine: String
+
+    var body: some View {
+        DSCard(radius: DS.Radius.md, padding: DS.Spacing.sm) {
+            HStack(alignment: .top, spacing: DS.Spacing.xs) {
+                Image(systemName: "lightbulb.fill")
+                    .font(.subheadline)
+                    .foregroundStyle(DS.Palette.caution)
+                    .padding(7)
+                    .background(DS.Palette.caution.opacity(0.14), in: .circle)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Tip of the day")
+                        .font(.caption2.bold())
+                        .foregroundStyle(.secondary)
+                    Text(tip)
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(.primary)
                 }
                 Spacer(minLength: 0)
             }

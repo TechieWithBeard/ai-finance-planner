@@ -85,7 +85,10 @@ struct RootView: View {
             switch phase {
             case .active:
                 SharedStore.didChange()
-                Task { await ReviewProcessor.processPending(context: context) }
+                Task {
+                    await ReviewProcessor.processPending(context: context)
+                    await DailyTipGenerator.refreshIfNeeded(context: context)
+                }
             case .background:
                 // Free GPU/unified memory and batch pending SMS scans in a battery-safe BGProcessingTask.
                 Task { await AIService.shared.unloadModels() }

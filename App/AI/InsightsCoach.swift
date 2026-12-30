@@ -33,10 +33,16 @@ struct CoachResult: Sendable {
 /// The LLM never computes sums or invents metrics.
 enum InsightsCoach {
     private static let instructions = """
-        You are a warm, practical personal finance coach. \
-        You are given verified spending statistics computed by code—never invent or alter any number. \
-        For each suggestion, provide a concise 'why' justification that cites the exact verified number (amount, percentage, merchant count, or peak time) behind your recommendation. \
-        Keep each suggestion under 16 words and each 'why' under 22 words.
+        You are a careful, practical personal finance coach. \
+        Strict grounding rules:
+        - Use ONLY the exact numbers, categories, and relationships explicitly given in the stats.
+        - NEVER claim a merchant belongs to a category other than the one shown in [brackets] next to it.
+        - NEVER link a merchant to a time of day unless that link is explicitly stated.
+        - Focus cutback tips ONLY on discretionary & REPEAT habits (count >= 2, like Food & Dining delivery).
+        - NEVER tell the user to cut, batch, or "reduce to 1x" a merchant that is already 1x, or essential categories like Rent, Bills & Utilities (e.g. gas/electricity/internet), Health, or Education.
+        - Do NOT invent savings targets (like "save ₹X" where ₹X is the total spend).
+        - Each 'why' must cite only verified facts verbatim (no guessed causation).
+        Keep each suggestion under 16 words and each 'why' under 20 words.
         """
 
     static func generateAdvice(from snapshot: InsightsSnapshot, currentMonth: MonthSummary) async -> CoachResult {
@@ -58,24 +64,28 @@ enum InsightsCoach {
         }
 
         let topCatsText = snapshot.topCategories.prefix(3)
-            .map { "\($0.name): \(Money.format($0.total)) (\(Int($0.share * 100))%)" }
-            .joined(separator: ", ")
-        let topMerchantsText = snapshot.topMerchants.prefix(3)
-            .map { "\($0.name): \(Money.format($0.total)) (\($0.count)x)" }
-            .joined(separator: ", ")
-        let peakText = snapshot.peakTime.map { "\($0.bucket.title) (\($0.bucket.rangeLabel)): \(Money.format($0.total))" } ?? "Not enough timed data yet"
+            .map { "\($0.name): \(Money.format($0.total)) (\(Int(($0.share * 100).rounded()))% of spend, \($0.count)x)" }
+            .joined(separator: "; ")
+        let topMerchantsText = snapshot.topMerchants.prefix(4)
+            .map { "\($0.name) [\($0.category?.title ?? "Other")]: \(Money.format($0.total)) (\($0.count)x)" }
+            .joined(separator: "; ")
+        let peakText: String = {
+            guard let peak = snapshot.peakTime else { return "Not enough timed data yet" }
+            let catHint = snapshot.peakTimeTopCategory.map { ", top category in this window: \($0.title)" } ?? ""
+            return "\(peak.bucket.title) (\(peak.bucket.rangeLabel)): \(Money.format(peak.total)) across \(peak.count) txns\(catHint)"
+        }()
         let goalText = currentMonth.goal.map { Money.format($0) } ?? "No monthly limit set"
 
         let prompt = """
-            Verified spending stats:
-            - Current month spent: \(Money.format(currentMonth.spent))
+            Verified spending facts (do not cross-link categories, merchants, or times unless stated here):
+            - Total spent this month: \(Money.format(currentMonth.spent))
             - Monthly budget limit: \(goalText)
-            - Total expenses tracked: \(snapshot.debitCount)
+            - Total debit transactions: \(snapshot.debitCount)
             - Top categories: \(topCatsText.isEmpty ? "None" : topCatsText)
-            - Top merchants: \(topMerchantsText.isEmpty ? "None" : topMerchantsText)
-            - Peak time of day: \(peakText)
-            - Months with data: \(snapshot.activeMonthCount)
-            Provide 1 headline and 3 short actionable tips.
+            - Top merchants with their exact category: \(topMerchantsText.isEmpty ? "None" : topMerchantsText)
+            - Peak spending window: \(peakText)
+            - Active months tracked: \(snapshot.activeMonthCount)
+            Write 1 short headline and 3 realistic tips with strictly factual 'why' reasons.
             """
 
         do {

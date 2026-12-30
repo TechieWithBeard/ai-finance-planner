@@ -10,7 +10,7 @@ import MLXFoundationModels
 /// The LLM **never** does math — pure Swift executes this filter and computes exact totals.
 @Generable(description: "A structured spending query parsed from a user's natural-language question.")
 nonisolated struct SpendQuery {
-    @Guide(description: "Optional fuzzy merchant/item search phrase (e.g. 'coffee', 'Swiggy', 'uber'). Empty string if asking about all spending or a whole category.")
+    @Guide(description: "Optional fuzzy merchant/item search phrase (e.g. 'coffee', 'Swiggy', 'uber'). MUST be empty string for general questions like 'where is my least/most spending', 'biggest expense', or whole-category totals.")
     var semanticTopic: String
 
     @Guide(description: "Optional category raw value filter, or empty string for all categories.", .anyOf([""] + SpendCategory.allCases.map(\.rawValue)))
@@ -22,7 +22,7 @@ nonisolated struct SpendQuery {
     @Guide(description: "Time window to inspect.", .anyOf(["today", "this_week", "this_month", "last_month", "all_time"]))
     var timeframe: String
 
-    @Guide(description: "How to summarize the matching entries.", .anyOf(["sum", "average", "count", "max", "list"]))
+    @Guide(description: "How to summarize the matching entries. Use least_category/top_category for 'where is my least/most spending'. Use min/max for smallest/largest single transaction.", .anyOf(["sum", "average", "count", "max", "min", "top_category", "least_category", "top_merchant", "least_merchant", "list"]))
     var aggregation: String
 }
 
@@ -35,6 +35,8 @@ struct FinanceQueryAnswer: Identifiable {
     let matchedEntries: [LedgerEntry]
     let engineUsed: String
     let usedVectorSearch: Bool
+    var agentSteps: [String] = []
+    var toolsUsed: [String] = []
     let error: String?
 }
 
@@ -42,8 +44,10 @@ enum FinanceQueryEngine {
     private static let queryInstructions = """
         Convert the user's question about their personal spending into a structured SpendQuery. \
         Pick the closest timeframe ('today', 'this_week', 'this_month', 'last_month', 'all_time'). \
-        Use categoryFilter only when the question clearly maps to one category; otherwise leave it empty \
-        and put keywords/merchant names in semanticTopic (e.g. 'coffee', 'Zomato', 'milk'). \
+        Use 'least_category' for "where is my least spending?" / "lowest category", and 'top_category' for "where do I spend the most?" / "highest category". \
+        Use 'least_merchant' / 'top_merchant' when asking about merchants/places specifically. \
+        Use 'min' for the single smallest expense and 'max' for the single largest expense. \
+        For ranking/min/max questions, ALWAYS leave semanticTopic and categoryFilter EMPTY. \
         Default direction to 'debit' unless the user asks about income, salary, credits, or everything.
         """
 
@@ -83,16 +87,16 @@ enum FinanceQueryEngine {
 
         do {
             let query = try await parseQuery(trimmed, engine: engine)
-            let (matched, usedVector) = execute(query, context: context)
-            let headline = computeMetric(aggregation: query.aggregation, entries: matched)
-            let fallbackText = defaultSummary(query: query, matched: matched, headline: headline)
-            let phrased = (try? await phraseAnswer(question: trimmed, headline: headline, count: matched.count, engine: engine)) ?? fallbackText
+            let (filtered, usedVector) = execute(query, context: context)
+            let (headline, displayEntries, labelContext) = computeResult(aggregation: query.aggregation, entries: filtered)
+            let fallbackText = labelContext ?? defaultSummary(query: query, matched: displayEntries, headline: headline)
+            let phrased = (try? await phraseAnswer(question: trimmed, headline: headline, detail: fallbackText, engine: engine)) ?? fallbackText
 
             return FinanceQueryAnswer(
                 question: trimmed,
                 headlineValue: headline,
                 summaryText: phrased,
-                matchedEntries: matched,
+                matchedEntries: displayEntries,
                 engineUsed: engine.title,
                 usedVectorSearch: usedVector,
                 error: nil
@@ -145,8 +149,10 @@ enum FinanceQueryEngine {
             return true
         }
 
+        // Ignore semanticTopic for ranking/min/max queries so vector search doesn't narrow to the wrong category.
+        let rankingAggs: Set<String> = ["least_category", "top_category", "least_merchant", "top_merchant", "min", "max"]
         let topic = query.semanticTopic.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !topic.isEmpty else { return (filtered, false) }
+        guard !topic.isEmpty, !rankingAggs.contains(query.aggregation) else { return (filtered, false) }
 
         // Combine case-insensitive substring match with vDSP cosine similarity hits.
         let vectorHits = LocalVectorStore.search(query: topic, context: context, minScore: 0.30, limit: 100)
@@ -177,22 +183,53 @@ enum FinanceQueryEngine {
         }
     }
 
-    // MARK: - Step 3: Exact Swift Math (Zero LLM arithmetic)
+    // MARK: - Step 3: Exact Swift Math & Grouping (Zero LLM arithmetic)
 
-    private static func computeMetric(aggregation: String, entries: [LedgerEntry]) -> String {
-        guard !entries.isEmpty else { return aggregation == "count" ? "0" : Money.format(0) }
+    private static func computeResult(aggregation: String, entries: [LedgerEntry]) -> (headline: String, entries: [LedgerEntry], detail: String?) {
+        guard !entries.isEmpty else {
+            return (aggregation == "count" ? "0" : Money.format(0), [], "No matching transactions found.")
+        }
         switch aggregation {
         case "count":
-            return "\(entries.count)"
+            return ("\(entries.count)", entries, "Found \(entries.count) matching transactions.")
         case "average":
             let sum = entries.reduce(0.0) { $0 + $1.amount }
-            return Money.format(sum / Double(entries.count))
+            let avg = Money.format(sum / Double(entries.count))
+            return (avg, entries, "Average spend is \(avg) across \(entries.count) transactions.")
         case "max":
-            let top = entries.map(\.amount).max() ?? 0
-            return Money.format(top)
+            guard let top = entries.max(by: { $0.amount < $1.amount }) else { return (Money.format(0), [], nil) }
+            let val = Money.format(top.amount)
+            return (val, [top], "Largest single expense is \(val) at \(top.displayTitle) (\(top.category.title)).")
+        case "min":
+            guard let low = entries.min(by: { $0.amount < $1.amount }) else { return (Money.format(0), [], nil) }
+            let val = Money.format(low.amount)
+            return (val, [low], "Smallest single expense is \(val) at \(low.displayTitle) (\(low.category.title)).")
+        case "top_category", "least_category":
+            let grouped = Dictionary(grouping: entries, by: \.category)
+            let ranked = grouped.map { cat, list in
+                (cat: cat, list: list, total: list.reduce(0.0) { $0 + $1.amount })
+            }
+            guard let pick = (aggregation == "top_category"
+                              ? ranked.max(by: { $0.total < $1.total })
+                              : ranked.min(by: { $0.total < $1.total })) else { return (Money.format(0), [], nil) }
+            let val = Money.format(pick.total)
+            let label = aggregation == "top_category" ? "Highest" : "Lowest"
+            return ("\(pick.cat.shortTitle) · \(val)", pick.list, "\(label) spending category is \(pick.cat.title) at \(val) across \(pick.list.count) \(pick.list.count == 1 ? "transaction" : "transactions").")
+        case "top_merchant", "least_merchant":
+            let withName = entries.filter { !$0.merchant.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+            let grouped = Dictionary(grouping: withName.isEmpty ? entries : withName, by: \.displayTitle)
+            let ranked = grouped.map { name, list in
+                (name: name, list: list, total: list.reduce(0.0) { $0 + $1.amount })
+            }
+            guard let pick = (aggregation == "top_merchant"
+                              ? ranked.max(by: { $0.total < $1.total })
+                              : ranked.min(by: { $0.total < $1.total })) else { return (Money.format(0), [], nil) }
+            let val = Money.format(pick.total)
+            let label = aggregation == "top_merchant" ? "Top" : "Lowest"
+            return ("\(pick.name) · \(val)", pick.list, "\(label) merchant is \(pick.name) at \(val) across \(pick.list.count) \(pick.list.count == 1 ? "transaction" : "transactions").")
         default:
             let sum = entries.reduce(0.0) { $0 + $1.amount }
-            return Money.format(sum)
+            return (Money.format(sum), entries, nil)
         }
     }
 
@@ -203,8 +240,8 @@ enum FinanceQueryEngine {
 
     // MARK: - Step 4: LLM Phrasing of Verified Output
 
-    private static func phraseAnswer(question: String, headline: String, count: Int, engine: AIService.ResolvedEngine) async throws -> String {
-        let prompt = "Question: \(question)\nVerified result: \(headline) across \(count) transactions."
+    private static func phraseAnswer(question: String, headline: String, detail: String, engine: AIService.ResolvedEngine) async throws -> String {
+        let prompt = "Question: \(question)\nVerified fact: \(detail) (headline: \(headline))."
         switch engine {
         case .apple:
             let session = LanguageModelSession(model: SystemLanguageModel(useCase: .general), instructions: phraseInstructions)

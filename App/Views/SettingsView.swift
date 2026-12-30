@@ -11,6 +11,7 @@ struct SettingsView: View {
     @State private var backgroundScanEnabled = AppSettings.backgroundScanEnabled
     @State private var backgroundScanChargingOnly = AppSettings.backgroundScanChargingOnly
     @State private var showResetConfirm = false
+    @State private var exportURL: URL?
     @State private var toast: String?
 
     private static let currencies = ["INR", "USD", "EUR", "GBP", "AED", "SGD", "AUD", "CAD"]
@@ -104,6 +105,14 @@ struct SettingsView: View {
                 }
 
                 Section("Data") {
+                    if let exportURL {
+                        ShareLink(item: exportURL) {
+                            Label("Share exported CSV", systemImage: "square.and.arrow.up")
+                        }
+                    }
+                    Button("Export transactions (CSV)", systemImage: "tablecells.badge.ellipsis") {
+                        exportCSV()
+                    }
                     Button("Load sample data", systemImage: "sparkles.rectangle.stack") {
                         seedSampleData()
                     }
@@ -134,6 +143,20 @@ struct SettingsView: View {
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
             }
+        }
+    }
+
+    private func exportCSV() {
+        let entries = (try? context.fetch(FetchDescriptor<LedgerEntry>(sortBy: [SortDescriptor(\.date, order: .reverse)]))) ?? []
+        guard !entries.isEmpty else {
+            showToast("No transactions to export")
+            return
+        }
+        if let url = CSVExporter.writeTempFile(entries: entries, currencyCode: currencyCode) {
+            exportURL = url
+            showToast("CSV ready — tap Share exported CSV")
+        } else {
+            showToast("Couldn't create CSV file")
         }
     }
 

@@ -236,6 +236,47 @@ private struct LargeWidgetView: View {
                 }
             }
             Spacer(minLength: 0)
+            let pledgeState = PledgeState.load()
+            if let pledge = pledgeState.activePledge {
+                HStack(spacing: 6) {
+                    Image(systemName: "target")
+                        .font(.caption2.bold())
+                        .foregroundStyle(DS.Palette.brand)
+                    Text(pledge.title)
+                        .font(.caption2.weight(.semibold))
+                        .lineLimit(1)
+                        .foregroundStyle(.primary)
+                    Spacer()
+                    if pledgeState.currentStreak > 0 {
+                        HStack(spacing: 2) {
+                            Image(systemName: "flame.fill")
+                                .font(.system(size: 9, weight: .bold))
+                            Text("\(pledgeState.currentStreak)d")
+                                .font(.caption2.bold())
+                                .monospacedDigit()
+                        }
+                        .foregroundStyle(DS.Palette.caution)
+                    }
+                }
+                .padding(.horizontal, 8)
+                .padding(.vertical, 5)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(DS.Palette.brand.opacity(0.12), in: .rect(cornerRadius: 10))
+            } else if let tip = AppSettings.todaysTip {
+                HStack(alignment: .top, spacing: 5) {
+                    Image(systemName: "lightbulb.fill")
+                        .font(.caption2)
+                        .foregroundStyle(DS.Palette.caution)
+                    Text(tip)
+                        .font(.caption2.weight(.medium))
+                        .lineLimit(2)
+                        .foregroundStyle(.primary)
+                }
+                .padding(.horizontal, 8)
+                .padding(.vertical, 5)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(DS.Palette.caution.opacity(0.12), in: .rect(cornerRadius: 10))
+            }
             HStack {
                 Text("Today: \(Money.format(summary.todaySpent, compact: true))")
                 Spacer()

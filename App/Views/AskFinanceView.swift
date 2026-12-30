@@ -9,6 +9,9 @@ struct AskFinanceView: View {
     @State private var question = ""
     @State private var indexedCount = 0
     @State private var isWorking = false
+    @State private var activeStageTitle = ""
+    @State private var activeStageDetail = ""
+    @State private var activeSteps: [String] = []
     @State private var answers: [FinanceQueryAnswer] = []
     @FocusState private var inputFocused: Bool
 
@@ -68,6 +71,15 @@ struct AskFinanceView: View {
                             .padding(.top, DS.Spacing.xs)
                         }
 
+                        if isWorking {
+                            LiveAgentProgressCard(
+                                stageTitle: activeStageTitle,
+                                stageDetail: activeStageDetail,
+                                steps: activeSteps
+                            )
+                            .transition(.opacity.combined(with: .scale(scale: 0.96)))
+                        }
+
                         ForEach(answers) { answer in
                             AnswerCard(answer: answer)
                         }
@@ -125,13 +137,88 @@ struct AskFinanceView: View {
         let q = question.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !q.isEmpty else { return }
         isWorking = true
+        activeStageTitle = "Starting"
+        activeStageDetail = "Preparing on-device agents…"
+        activeSteps = []
         inputFocused = false
         question = ""
-        let answer = await FinanceQueryEngine.ask(q, context: context)
+        let answer = await FinanceAgentOrchestrator.run(question: q, context: context) { title, detail, steps in
+            withAnimation(.spring(response: 0.35, dampingFraction: 0.78)) {
+                activeStageTitle = title
+                activeStageDetail = detail
+                activeSteps = steps
+            }
+        }
         withAnimation(.spring(response: 0.45, dampingFraction: 0.78)) {
             answers.insert(answer, at: 0)
+            isWorking = false
         }
-        isWorking = false
+    }
+}
+
+private struct LiveAgentProgressCard: View {
+    let stageTitle: String
+    let stageDetail: String
+    let steps: [String]
+    @State private var pulse = false
+
+    var body: some View {
+        DSCard(radius: DS.Radius.lg) {
+            VStack(alignment: .leading, spacing: DS.Spacing.xs + 2) {
+                HStack(spacing: DS.Spacing.xs) {
+                    ZStack {
+                        Circle()
+                            .fill(DS.Palette.brand.opacity(pulse ? 0.28 : 0.12))
+                            .frame(width: 34, height: 34)
+                            .scaleEffect(pulse ? 1.15 : 0.92)
+                        Image(systemName: "sparkles")
+                            .font(.subheadline.bold())
+                            .foregroundStyle(DS.Palette.brand)
+                            .symbolEffect(.pulse)
+                    }
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(stageTitle)
+                            .font(.subheadline.bold())
+                            .foregroundStyle(.primary)
+                            .contentTransition(.opacity)
+                        Text(stageDetail)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .contentTransition(.opacity)
+                    }
+                    Spacer()
+                    ProgressView()
+                        .controlSize(.small)
+                }
+
+                if !steps.isEmpty {
+                    HStack(spacing: 4) {
+                        ForEach(Array(steps.enumerated()), id: \.offset) { idx, step in
+                            if idx > 0 {
+                                Image(systemName: "chevron.right")
+                                    .font(.system(size: 8, weight: .bold))
+                                    .foregroundStyle(.secondary)
+                            }
+                            let isActive = idx == steps.count - 1
+                            Text(step)
+                                .font(.caption2.bold())
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 3)
+                                .background(
+                                    isActive ? DS.Palette.brand : DS.Palette.brand.opacity(0.14),
+                                    in: .capsule
+                                )
+                                .foregroundStyle(isActive ? Color.white : DS.Palette.brand)
+                        }
+                    }
+                }
+            }
+        }
+        .onAppear {
+            withAnimation(.easeInOut(duration: 0.95).repeatForever(autoreverses: true)) {
+                pulse = true
+            }
+        }
     }
 }
 
@@ -151,22 +238,44 @@ private struct AnswerCard: View {
                         .font(.subheadline)
                         .foregroundStyle(DS.Palette.caution)
                 } else {
-                    Text(answer.headlineValue)
-                        .font(DS.Typography.heroAmount)
-                        .monospacedDigit()
-                        .foregroundStyle(DS.Palette.brand)
-                        .contentTransition(.numericText())
+                    if !answer.headlineValue.isEmpty {
+                        Text(answer.headlineValue)
+                            .font(DS.Typography.heroAmount)
+                            .monospacedDigit()
+                            .foregroundStyle(DS.Palette.brand)
+                            .contentTransition(.numericText())
+                    }
 
                     Text(answer.summaryText)
                         .font(.subheadline)
                         .foregroundStyle(.primary)
 
+                    if !answer.agentSteps.isEmpty {
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 4) {
+                                ForEach(Array(answer.agentSteps.enumerated()), id: \.offset) { idx, step in
+                                    if idx > 0 {
+                                        Image(systemName: "chevron.right")
+                                            .font(.system(size: 8, weight: .bold))
+                                            .foregroundStyle(.secondary)
+                                    }
+                                    Text(step)
+                                        .font(.caption2.bold())
+                                        .padding(.horizontal, 7)
+                                        .padding(.vertical, 3)
+                                        .background(DS.Palette.brand.opacity(0.14), in: .capsule)
+                                        .foregroundStyle(DS.Palette.brand)
+                                }
+                            }
+                        }
+                    }
+
                     HStack(spacing: DS.Spacing.xs) {
                         Text(answer.engineUsed)
-                        if answer.usedVectorSearch {
-                            Text("· Vector match")
+                        if !answer.toolsUsed.isEmpty {
+                            Text("· \(answer.toolsUsed.joined(separator: ", "))")
+                                .lineLimit(1)
                         }
-                        Text("· Exact Swift math")
                     }
                     .font(.caption2.weight(.medium))
                     .foregroundStyle(.secondary)

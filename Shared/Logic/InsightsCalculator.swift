@@ -80,6 +80,7 @@ nonisolated struct InsightsSnapshot: Sendable {
     let topCategories: [SpendRank]
     let topMerchants: [SpendRank]
     let peakTime: TimeSpend?
+    let peakTimeTopCategory: SpendCategory?
 
     static let minEntriesForInsights = 3
     static let minTimedForTimeChart = 5
@@ -104,6 +105,7 @@ nonisolated enum InsightsCalculator {
         // Time-of-day buckets (exclude exact 00:00:00 date-only SMS/receipt entries so Night isn't skewed).
         var bucketTotals: [TimeOfDayBucket: Double] = [:]
         var bucketCounts: [TimeOfDayBucket: Int] = [:]
+        var bucketCatTotals: [TimeOfDayBucket: [SpendCategory: Double]] = [:]
         var timedCount = 0
 
         for e in debits {
@@ -115,12 +117,16 @@ nonisolated enum InsightsCalculator {
             let b = TimeOfDayBucket.bucket(for: comps.hour ?? 12)
             bucketTotals[b, default: 0] += e.amount
             bucketCounts[b, default: 0] += 1
+            bucketCatTotals[b, default: [:]][e.category, default: 0] += e.amount
         }
 
         let timeBuckets = TimeOfDayBucket.allCases.map {
             TimeSpend(bucket: $0, total: bucketTotals[$0] ?? 0, count: bucketCounts[$0] ?? 0)
         }
         let peakTime = timeBuckets.filter { $0.total > 0 }.max { $0.total < $1.total }
+        let peakTimeTopCategory: SpendCategory? = peakTime.flatMap { peak in
+            bucketCatTotals[peak.bucket]?.max(by: { $0.value < $1.value })?.key
+        }
 
         // Month-wise trend (last 6 months including current).
         let labelFmt = DateFormatter()
@@ -196,7 +202,8 @@ nonisolated enum InsightsCalculator {
             monthlyTrend: trend,
             topCategories: topCategories,
             topMerchants: topMerchants,
-            peakTime: peakTime
+            peakTime: peakTime,
+            peakTimeTopCategory: peakTimeTopCategory
         )
     }
 }

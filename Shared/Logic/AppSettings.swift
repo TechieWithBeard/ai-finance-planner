@@ -37,6 +37,9 @@ nonisolated enum AppSettings {
         static let backgroundScanEnabled = "backgroundScanEnabled"
         static let backgroundScanChargingOnly = "backgroundScanChargingOnly"
         static let shortcutShareURL = "shortcutShareURL"
+        static let dailyTipText = "dailyTipText"
+        static let dailyTipDateKey = "dailyTipDateKey"
+        static let dailyTipEngine = "dailyTipEngine"
     }
 
     static var currencyCode: String {
@@ -67,5 +70,28 @@ nonisolated enum AppSettings {
     static var shortcutShareURL: String {
         get { defaults.string(forKey: Key.shortcutShareURL) ?? "" }
         set { defaults.set(newValue, forKey: Key.shortcutShareURL) }
+    }
+
+    static var dailyTipText: String {
+        get { defaults.string(forKey: Key.dailyTipText) ?? "" }
+        set { defaults.set(newValue, forKey: Key.dailyTipText) }
+    }
+
+    static var dailyTipDateKey: String {
+        get { defaults.string(forKey: Key.dailyTipDateKey) ?? "" }
+        set { defaults.set(newValue, forKey: Key.dailyTipDateKey) }
+    }
+
+    static var dailyTipEngine: String {
+        get { defaults.string(forKey: Key.dailyTipEngine) ?? "" }
+        set { defaults.set(newValue, forKey: Key.dailyTipEngine) }
+    }
+
+    /// Returns today's cached AI tip if it was generated today.
+    static var todaysTip: String? {
+        let fmt = DateFormatter()
+        fmt.dateFormat = "yyyy-MM-dd"
+        guard dailyTipDateKey == fmt.string(from: .now), !dailyTipText.isEmpty else { return nil }
+        return dailyTipText
     }
 }
