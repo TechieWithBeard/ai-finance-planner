@@ -25,6 +25,23 @@ nonisolated enum AIEngineChoice: String, CaseIterable, Identifiable, Sendable {
     }
 }
 
+/// Style of the custom vector mascot shown beside budget rings and on widgets.
+nonisolated enum MascotStyle: String, CaseIterable, Identifiable, Sendable {
+    case minimal
+    case boy
+    case girl
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .minimal: "Buddy"
+        case .boy: "Boy"
+        case .girl: "Girl"
+        }
+    }
+}
+
 /// Settings shared between the app, intents and widget via App Group defaults.
 nonisolated enum AppSettings {
     static var defaults: UserDefaults { UserDefaults(suiteName: SharedStore.appGroup) ?? .standard }
@@ -40,6 +57,7 @@ nonisolated enum AppSettings {
         static let dailyTipText = "dailyTipText"
         static let dailyTipDateKey = "dailyTipDateKey"
         static let dailyTipEngine = "dailyTipEngine"
+        static let mascotStyle = "mascotStyle"
     }
 
     static var currencyCode: String {
@@ -85,6 +103,11 @@ nonisolated enum AppSettings {
     static var dailyTipEngine: String {
         get { defaults.string(forKey: Key.dailyTipEngine) ?? "" }
         set { defaults.set(newValue, forKey: Key.dailyTipEngine) }
+    }
+
+    static var mascotStyle: MascotStyle {
+        get { defaults.string(forKey: Key.mascotStyle).flatMap(MascotStyle.init(rawValue:)) ?? .boy }
+        set { defaults.set(newValue.rawValue, forKey: Key.mascotStyle) }
     }
 
     /// Returns today's cached AI tip if it was generated today.

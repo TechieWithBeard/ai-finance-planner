@@ -285,35 +285,13 @@ struct DSBounceButtonStyle: ButtonStyle {
     }
 }
 
-/// Cute expressive status chip for widgets & hero card that gently wobbles on status changes.
+/// Full-body animated Red Panda mascot for the app & crisp mood pose for widgets.
 struct DSWidgetMascot: View {
     let status: BudgetStatus
-    var size: CGFloat = 24
+    var size: CGFloat = 46
     var animateTrigger: Bool = false
 
-    @State private var bob = false
-
     var body: some View {
-        ZStack {
-            Circle()
-                .fill(status.color.opacity(0.18))
-            Text(status.mascotEmoji)
-                .font(.system(size: size * 0.62))
-                .rotationEffect(.degrees(bob ? 8 : -8))
-                .scaleEffect(bob ? 1.12 : 0.96)
-        }
-        .frame(width: size, height: size)
-        .shadow(color: status.color.opacity(0.35), radius: 5, y: 2)
-        .onAppear {
-            guard animateTrigger else { return }
-            withAnimation(.easeInOut(duration: 1.4).repeatForever(autoreverses: true)) {
-                bob = true
-            }
-        }
-        .onChange(of: status) { _, _ in
-            withAnimation(.spring(response: 0.35, dampingFraction: 0.45)) {
-                bob.toggle()
-            }
-        }
+        BudgetMascotView(status: status, size: size, animated: animateTrigger)
     }
 }

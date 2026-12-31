@@ -67,14 +67,14 @@ private struct SmallWidgetView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: DS.Spacing.xs - 2) {
-            HStack {
+            HStack(alignment: .center) {
                 ZStack {
                     SpendRing(
                         progress: summary.progress,
                         timeProgress: summary.timeProgress,
                         status: summary.status,
                         lineWidth: 7,
-                        showMascot: true
+                        showMascot: false
                     )
                     Text(summary.goal != nil ? "\(Int(min(summary.progress, 9.99) * 100))%" : "—")
                         .font(.system(size: 12, weight: .bold, design: .rounded))
@@ -82,13 +82,16 @@ private struct SmallWidgetView: View {
                         .contentTransition(.numericText())
                 }
                 .frame(width: 54, height: 54)
-                Spacer()
-                VStack(alignment: .trailing, spacing: 1) {
-                    Text("\(summary.daysLeft)d")
-                        .font(.caption.bold())
-                        .monospacedDigit()
-                        .contentTransition(.numericText())
-                    Text("left").font(.caption2).foregroundStyle(.secondary)
+                Spacer(minLength: 4)
+                VStack(alignment: .trailing, spacing: 2) {
+                    BudgetMascotView(status: summary.status, size: 54, animated: false)
+                    HStack(spacing: 2) {
+                        Text("\(summary.daysLeft)d")
+                            .font(.caption2.bold())
+                            .monospacedDigit()
+                            .contentTransition(.numericText())
+                        Text("left").font(.caption2).foregroundStyle(.secondary)
+                    }
                 }
             }
             Spacer(minLength: 0)
@@ -127,7 +130,7 @@ private struct MediumWidgetView: View {
                     timeProgress: summary.timeProgress,
                     status: summary.status,
                     lineWidth: 11,
-                    showMascot: true
+                    showMascot: false
                 )
                 VStack(spacing: 0) {
                     Text(Money.format(summary.spent, compact: true))
@@ -147,9 +150,10 @@ private struct MediumWidgetView: View {
             .frame(width: 110, height: 110)
 
             VStack(alignment: .leading, spacing: 6) {
-                HStack {
+                HStack(spacing: 6) {
                     DSStatusBadge(status: summary.status, compact: true)
                     Spacer()
+                    BudgetMascotView(status: summary.status, size: 44, animated: false)
                     Text("\(summary.daysLeft)d left").font(.caption2).foregroundStyle(.secondary)
                 }
 

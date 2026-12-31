@@ -29,6 +29,23 @@ struct SettingsView: View {
                         AppSettings.currencyCode = newValue
                         SharedStore.didChange()
                     }
+
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Mascot mood preview")
+                            .font(.subheadline)
+                        HStack(spacing: 0) {
+                            ForEach([BudgetStatus.noGoal, .onTrack, .caution, .over], id: \.self) { mood in
+                                VStack(spacing: 4) {
+                                    BudgetMascotView(status: mood, size: 64, animated: true)
+                                    Text(mood == .noGoal ? "Calm" : mood == .onTrack ? "Happy" : mood == .caution ? "Worried" : "Sad")
+                                        .font(.caption2)
+                                        .foregroundStyle(.secondary)
+                                }
+                                .frame(maxWidth: .infinity)
+                            }
+                        }
+                    }
+                    .padding(.vertical, 4)
                 }
 
                 Section {

@@ -6,6 +6,8 @@ struct ScanBillView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(AIService.self) private var ai
 
+    var loadSharedImageOnAppear: Bool = false
+
     enum Phase: Equatable {
         case choose, camera, reading, thinking(String), review, failed(String)
     }
@@ -16,6 +18,7 @@ struct ScanBillView: View {
     @State private var lines: [String] = []
     @State private var draft = EntryDraft()
     @State private var showReview = false
+    @State private var didCheckShared = false
 
     var body: some View {
         NavigationStack {
@@ -46,6 +49,16 @@ struct ScanBillView: View {
                     phase = .failed("Couldn't load that photo.")
                 }
                 photoItem = nil
+            }
+        }
+        .task {
+            guard loadSharedImageOnAppear, !didCheckShared else { return }
+            didCheckShared = true
+            if let shared = SharedShareInbox.consumePendingImage() {
+                phase = .reading
+                await process([shared])
+            } else {
+                phase = .failed("No shared photo was found. Try sharing it again from Photos.")
             }
         }
     }

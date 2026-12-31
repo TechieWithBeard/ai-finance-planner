@@ -27,7 +27,7 @@ final class AppRouter {
     enum Tab: Hashable { case overview, activity, insights, goals, settings }
 
     enum Sheet: Identifiable {
-        case scan, add, pasteSMS, ask
+        case scan, scanShared, add, pasteSMS, ask
         var id: Self { self }
     }
 
@@ -38,6 +38,7 @@ final class AppRouter {
         guard url.scheme == "financeplanner" else { return }
         switch url.host() {
         case "scan": sheet = .scan
+        case "scan-shared": sheet = .scanShared
         case "add": sheet = .add
         case "sms": sheet = .pasteSMS
         case "ask": sheet = .ask
@@ -76,6 +77,7 @@ struct RootView: View {
         .sheet(item: $router.sheet) { sheet in
             switch sheet {
             case .scan: ScanBillView()
+            case .scanShared: ScanBillView(loadSharedImageOnAppear: true)
             case .add: NavigationStack { EntryEditorView(draft: EntryDraft()) }
             case .pasteSMS: PasteSMSView()
             case .ask: AskFinanceView()

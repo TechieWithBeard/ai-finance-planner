@@ -157,8 +157,7 @@ private struct HeroCard: View {
                         timeProgress: summary.timeProgress,
                         status: summary.status,
                         lineWidth: 15,
-                        showMascot: true,
-                        animateMascot: true
+                        showMascot: false
                     )
                     VStack(spacing: 2) {
                         Text(Money.format(summary.spent, compact: true))
@@ -180,18 +179,26 @@ private struct HeroCard: View {
 
                 VStack(alignment: .leading, spacing: DS.Spacing.xs + 2) {
                     DSStatusBadge(status: summary.status)
-                    if let remaining = summary.remaining {
-                        DSMetricTile(label: remaining >= 0 ? "Left" : "Over by", value: Money.format(abs(remaining)))
+                        .fixedSize(horizontal: true, vertical: false)
+
+                    HStack(alignment: .center, spacing: DS.Spacing.xs) {
+                        VStack(alignment: .leading, spacing: DS.Spacing.xs + 2) {
+                            if let remaining = summary.remaining {
+                                DSMetricTile(label: remaining >= 0 ? "Left" : "Over by", value: Money.format(abs(remaining)))
+                            }
+                            if let daily = summary.dailySafeToSpend {
+                                DSMetricTile(label: "Safe / day", value: Money.format(daily.rounded()))
+                            }
+                        }
+                        Spacer(minLength: 0)
+                        DSWidgetMascot(status: summary.status, size: 64, animateTrigger: true)
                     }
-                    if let daily = summary.dailySafeToSpend {
-                        DSMetricTile(label: "Safe / day", value: Money.format(daily.rounded()))
-                    }
+
                     HStack(spacing: DS.Spacing.md) {
                         DSMetricTile(label: "Projected", value: Money.format(summary.projectedSpend.rounded(), compact: true))
                         DSMetricTile(label: "Days left", value: "\(summary.daysLeft)")
                     }
                 }
-                Spacer(minLength: 0)
             }
         }
     }
