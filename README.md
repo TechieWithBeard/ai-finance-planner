@@ -116,5 +116,5 @@ If no LLM is ready on the device, `Ask AI` falls back to pure local vector searc
 - Monetary calculations currently use `Double` (planned upgrade to `Decimal`).
 - Linear month-end projections can spike early in the month if a large fixed bill lands on day 1.
 - Automated/signed Apple Shortcut creation and distribution is still manual; direct SMS inbox reading is not permitted on iOS.
-- Legacy regex parsers remain in `Shared/Parsing/` for unit tests; `FinanceQueryEngine.swift` is superseded by `FinanceAgentOrchestrator` in `Ask AI`.
-- Planned security hardening: source-number grounding check against prompt injection, pinning Hugging Face commit SHAs / verifying checksums, Face ID app lock (`LocalAuthentication`), `.privacySensitive()` on Lock Screen widgets, and pruning `rawText`/receipt images from shared App Group storage.
+- SwiftData schema migrations follow [`MIGRATION_GUIDE.md`](MIGRATION_GUIDE.md) using `FinanceSchemaV1` and `FinanceMigrationPlan` in `Shared/Persistence/SchemaVersioning.swift`.
+- Planned security hardening: pinning Hugging Face commit SHAs / verifying checksums and migrating monetary fields from `Double` to `Decimal` (`FinanceSchemaV2`).

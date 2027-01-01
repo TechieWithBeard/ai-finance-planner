@@ -2,59 +2,66 @@ import Foundation
 import Testing
 @testable import FinancePlanner
 
-struct SMSParserTests {
-    @Test func parsesHDFCUPI() {
-        let msg = "Rs.450.00 debited from A/c XX1234 on 24-12-26 to VPA swiggy@icici (UPI Ref No 436512345678). Not you? Call 18002586161 -HDFC Bank"
-        let p = SMSParser.parse(msg)
-        #expect(p != nil)
-        #expect(p?.amount == 450)
-        #expect(p?.kind == .debit)
-        #expect(p?.merchant?.lowercased().contains("swiggy") == true)
-        #expect(p?.category == .food)
-        #expect(p?.account == "XX1234")
+struct DateParsingTests {
+    @Test func parsesIndianDayFirstAndISODates() {
+        let cal = Calendar.current
+        let iso = ExtractedTransaction.parseDateString("2026-12-26")
+        #expect(iso != nil)
+        #expect(cal.component(.day, from: iso!) == 26)
+        #expect(cal.component(.month, from: iso!) == 12)
+        #expect(cal.component(.year, from: iso!) == 2026)
+
+        let ddmmyy = ExtractedTransaction.parseDateString("26/12/26")
+        #expect(ddmmyy != nil)
+        #expect(cal.component(.day, from: ddmmyy!) == 26)
+        #expect(cal.component(.month, from: ddmmyy!) == 12)
+
+        let ddMMMyy = ExtractedTransaction.parseDateString("23-Dec-26")
+        #expect(ddMMMyy != nil)
+        #expect(cal.component(.day, from: ddMMMyy!) == 23)
+        #expect(cal.component(.month, from: ddMMMyy!) == 12)
     }
 
-    @Test func parsesICICICreditCardWithLimit() {
-        let msg = "INR 2,499.00 spent on ICICI Bank Card XX9876 on 23-Dec-26 at AMAZON PAY IN. Avl Limit: INR 1,45,320.50."
-        let p = SMSParser.parse(msg)
-        #expect(p != nil)
-        #expect(p?.amount == 2499)
-        #expect(p?.kind == .debit)
-        #expect(p?.category == .shopping)
-        #expect(p?.balance == 145320.50)
-    }
-
-    @Test func parsesSBICredit() {
-        let msg = "Dear Customer, Rs 25,000.00 credited to your A/c XXXX5678 on 01-12-26 by NEFT from ACME TECHNOLOGIES PVT LTD. Avl Bal Rs 82,310.20 -SBI"
-        let p = SMSParser.parse(msg)
-        #expect(p != nil)
-        #expect(p?.amount == 25000)
-        #expect(p?.kind == .credit)
-        #expect(p?.balance == 82310.20)
-    }
-
-    @Test func ignoresOTPsAndReminders() {
-        #expect(SMSParser.parse("Your OTP for Rs. 500 txn is 482910. Do not share.") == nil)
-        #expect(SMSParser.parse("Your credit card bill of Rs. 12,400 is due on 05-01-27.") == nil)
-        #expect(SMSParser.parse("Payment of Rs 399 failed due to insufficient balance.") == nil)
+    @Test func rejectsEmptyOrOutOfRangeDates() {
+        #expect(ExtractedTransaction.parseDateString("") == nil)
+        #expect(ExtractedTransaction.parseDateString("   ") == nil)
+        #expect(ExtractedTransaction.parseDateString("not-a-date") == nil)
     }
 }
 
-struct ReceiptHeuristicsTests {
-    @Test func prefersGrandTotalOverSubtotal() {
-        let lines = [
-            "BLUE TOKAI COFFEE",
-            "TAX INVOICE",
-            "Cappuccino   220.00",
-            "Croissant    180.00",
-            "Sub Total    400.00",
-            "CGST 2.5%     10.00",
-            "Grand Total  420.00",
+struct InsightsCalculatorTests {
+    @Test func excludesMidnightDateOnlyEntriesFromTimeBuckets() {
+        let cal = Calendar(identifier: .gregorian)
+        let midnight = cal.date(from: DateComponents(year: 2026, month: 12, day: 20, hour: 0, minute: 0, second: 0))!
+        let evening = cal.date(from: DateComponents(year: 2026, month: 12, day: 20, hour: 19, minute: 30, second: 0))!
+        let entries = [
+            EntrySnapshot(amount: 500, kind: .debit, category: .food, merchant: "Cafe", date: midnight),
+            EntrySnapshot(amount: 300, kind: .debit, category: .food, merchant: "Cafe", date: evening),
         ]
-        let p = ReceiptHeuristics.parse(lines: lines)
-        #expect(p?.amount == 420)
-        #expect(p?.merchant?.lowercased().contains("blue tokai") == true)
-        #expect(p?.category == .food)
+        let snap = InsightsCalculator.compute(entries: entries, goals: [], calendar: cal, now: evening)
+        #expect(snap.debitCount == 2)
+        #expect(snap.timedEntryCount == 1)
+        #expect(snap.hasEnoughOverallData == false)
+        #expect(snap.hasEnoughTimeData == false)
+        #expect(snap.timeBuckets.first(where: { $0.bucket == .night })?.total == 0)
+        #expect(snap.timeBuckets.first(where: { $0.bucket == .evening })?.total == 300)
+    }
+
+    @Test func ranksCategoriesAndMerchantsAccurately() {
+        let cal = Calendar(identifier: .gregorian)
+        let now = cal.date(from: DateComponents(year: 2026, month: 12, day: 20, hour: 14, minute: 0))!
+        let entries = [
+            EntrySnapshot(amount: 1_000, kind: .debit, category: .food, merchant: "Bistro", date: now),
+            EntrySnapshot(amount: 500, kind: .debit, category: .food, merchant: "Bistro", date: now),
+            EntrySnapshot(amount: 500, kind: .debit, category: .shopping, merchant: "Store", date: now),
+        ]
+        let snap = InsightsCalculator.compute(entries: entries, goals: [], calendar: cal, now: now)
+        #expect(snap.hasEnoughOverallData == true)
+        #expect(snap.totalSpent == 2_000)
+        #expect(snap.topCategories.first?.category == .food)
+        #expect(snap.topCategories.first?.total == 1_500)
+        #expect(snap.topMerchants.first?.name == "Bistro")
+        #expect(snap.topMerchants.first?.count == 2)
     }
 }
 

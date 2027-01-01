@@ -22,7 +22,11 @@ nonisolated enum SharedStore {
             groupContainer: groupURL != nil ? .identifier(appGroup) : .none
         )
         do {
-            return try ModelContainer(for: schema, configurations: config)
+            return try ModelContainer(
+                for: schema,
+                migrationPlan: FinanceMigrationPlan.self,
+                configurations: config
+            )
         } catch {
             logger.error("Persistent store failed to open; falling back to in-memory store.")
             let memory = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)

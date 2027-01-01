@@ -6,6 +6,20 @@ import SwiftData
 import MLXFoundationModels
 #endif
 
+/// Verified result computed deterministically in Swift from SwiftData + LocalVectorStore.
+struct FinanceQueryAnswer: Identifiable {
+    let id = UUID()
+    let question: String
+    let headlineValue: String
+    let summaryText: String
+    let matchedEntries: [LedgerEntry]
+    let engineUsed: String
+    let usedVectorSearch: Bool
+    var agentSteps: [String] = []
+    var toolsUsed: [String] = []
+    let error: String?
+}
+
 /// Routing decision made by the `RouterAgent`.
 @Generable(description: "Selects which specialist finance agents should run for a user question.")
 nonisolated struct AgentRoute {
