@@ -25,10 +25,45 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
+
+      - name: Check installed Xcode & iOS Simulators
+        id: xcode_env
+        run: |
+          echo "=== Xcode ==="
+          xcodebuild -version
+          XCODE_MAJOR=$(xcodebuild -version | head -n1 | awk '{print $2}' | cut -d. -f1)
+          echo "major=$XCODE_MAJOR" >> "$GITHUB_OUTPUT"
+
+          echo "=== Available iOS Simulators ==="
+          xcrun simctl list devices available iOS
+
+          SIM_ID=$(xcrun simctl list devices available iOS -j | python3 -c "
+          import json, sys
+          data = json.load(sys.stdin).get('devices', {})
+          best = ''
+          for runtime, devs in sorted(data.items(), reverse=True):
+              for d in devs:
+                  if 'iPhone' in d.get('name', ''):
+                      best = d['udid']
+                      print(f'Selected simulator: {d[\"name\"]} ({runtime}) -> {best}', file=sys.stderr)
+                      break
+              if best:
+                  break
+          print(best)
+          ")
+          if [ "$XCODE_MAJOR" -ge 27 ] && [ -n "$SIM_ID" ]; then
+            echo "supports_ios27=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "supports_ios27=false" >> "$GITHUB_OUTPUT"
+          fi
+          echo "sim_id=$SIM_ID" >> "$GITHUB_OUTPUT"
+
       - name: Install XcodeGen
         run: brew install xcodegen
+
       - name: Generate Xcode project
         run: xcodegen generate
+
       - name: Optional SwiftLint check
         run: |
           if command -v swiftlint >/dev/null 2>&1; then
@@ -36,12 +71,19 @@ jobs:
           else
             echo "SwiftLint not installed; skipping."
           fi
+
       - name: Run unit tests on iOS Simulator
+        if: steps.xcode_env.outputs.supports_ios27 == 'true'
         run: |
           xcodebuild \
             -project FinancePlanner.xcodeproj \
             -scheme FinancePlanner \
-            -destination 'platform=iOS Simulator,name=iPhone 17' \
+            -destination "platform=iOS Simulator,id=${{ steps.xcode_env.outputs.sim_id }}" \
             -skipMacroValidation \
             CODE_SIGNING_ALLOWED=NO \
             test -only-testing:FinancePlannerTests
+
+      - name: Notice when runner lacks iOS 27 / Xcode 27
+        if: steps.xcode_env.outputs.supports_ios27 != 'true'
+        run: |
+          echo "::warning::Skipping Simulator tests: macos-latest runner currently has Xcode ${{ steps.xcode_env.outputs.major }} (project targets iOS 27.0 / FoundationModels)."
