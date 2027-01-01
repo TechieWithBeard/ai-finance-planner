@@ -67,12 +67,16 @@ nonisolated struct ExtractionResult: Sendable {
 }
 
 extension ExtractedTransaction {
-    nonisolated func toParsed() -> ParsedTransaction? {
+    nonisolated func toParsed(sourceText: String? = nil) -> ParsedTransaction? {
         guard isTransaction, amount.isFinite, amount > 0 else { return nil }
         let kind: EntryKind = direction == "credit" ? .credit : .debit
         let parsedDate = Self.parseDateString(date)
         let trimmedMerchant = merchant.trimmingCharacters(in: .whitespacesAndNewlines)
         let trimmedAccount = account.trimmingCharacters(in: .whitespacesAndNewlines)
+        let grounded: Bool = {
+            guard let sourceText, !sourceText.isEmpty else { return true }
+            return Self.isAmountGrounded(amount: amount, in: sourceText)
+        }()
         return ParsedTransaction(
             amount: amount,
             kind: kind,
@@ -81,7 +85,26 @@ extension ExtractedTransaction {
             account: trimmedAccount.isEmpty ? nil : trimmedAccount,
             balance: (balance.isFinite && balance > 0) ? balance : nil,
             category: SpendCategory(fuzzy: category),
-            confidence: 0.92)
+            confidence: grounded ? 0.92 : 0.45)
+    }
+
+    /// Deterministic source-number grounding check to defend against LLM hallucination or prompt injection.
+    /// Confirms the extracted amount actually appears inside the source SMS/OCR text (ignoring commas/currency symbols).
+    nonisolated static func isAmountGrounded(amount: Double, in sourceText: String) -> Bool {
+        guard amount.isFinite, amount > 0 else { return false }
+        let normalizedSource = sourceText.replacingOccurrences(of: ",", with: "")
+        let pattern = "\\d+(?:\\.\\d{1,2})?"
+        guard let regex = try? NSRegularExpression(pattern: pattern) else { return true }
+        let range = NSRange(normalizedSource.startIndex..., in: normalizedSource)
+        let matches = regex.matches(in: normalizedSource, range: range)
+        for match in matches {
+            guard let swiftRange = Range(match.range, in: normalizedSource),
+                  let candidate = Double(normalizedSource[swiftRange]) else { continue }
+            if abs(candidate - amount) < 0.01 {
+                return true
+            }
+        }
+        return false
     }
 
     /// Parses YYYY-MM-DD and common Indian bank SMS date formats (day-first).

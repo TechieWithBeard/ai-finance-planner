@@ -115,7 +115,7 @@ final class AIService {
         defer { isBusy = false }
         do {
             let extracted = try await runLLM(input, engine: engine)
-            let parsed = extracted.toParsed()
+            let parsed = extracted.toParsed(sourceText: input.rawText)
             return ExtractionResult(
                 parsed: parsed,
                 engineUsed: engine.title,

@@ -58,6 +58,7 @@ nonisolated enum AppSettings {
         static let dailyTipDateKey = "dailyTipDateKey"
         static let dailyTipEngine = "dailyTipEngine"
         static let mascotStyle = "mascotStyle"
+        static let appLockEnabled = "appLockEnabled"
     }
 
     static var currencyCode: String {
@@ -108,6 +109,11 @@ nonisolated enum AppSettings {
     static var mascotStyle: MascotStyle {
         get { defaults.string(forKey: Key.mascotStyle).flatMap(MascotStyle.init(rawValue:)) ?? .boy }
         set { defaults.set(newValue.rawValue, forKey: Key.mascotStyle) }
+    }
+
+    static var appLockEnabled: Bool {
+        get { defaults.bool(forKey: Key.appLockEnabled) }
+        set { defaults.set(newValue, forKey: Key.appLockEnabled) }
     }
 
     /// Returns today's cached AI tip if it was generated today.

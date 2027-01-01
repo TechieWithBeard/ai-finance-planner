@@ -54,6 +54,7 @@ struct RootView: View {
     @Environment(AppRouter.self) private var router
     @Environment(\.modelContext) private var context
     @Environment(\.scenePhase) private var scenePhase
+    @State private var appLock = AppLockManager.shared
 
     var body: some View {
         @Bindable var router = router
@@ -86,17 +87,58 @@ struct RootView: View {
         .onChange(of: scenePhase, initial: true) { _, phase in
             switch phase {
             case .active:
+                SharedShareInbox.pruneStaleIfNeeded()
+                SharedStore.pruneOldRawTexts(context: context)
                 SharedStore.didChange()
+                if appLock.isLocked {
+                    Task { await appLock.unlock() }
+                }
                 Task {
                     await ReviewProcessor.processPending(context: context)
                     await DailyTipGenerator.refreshIfNeeded(context: context)
                 }
             case .background:
+                appLock.lockIfEnabled()
                 // Free GPU/unified memory and batch pending SMS scans in a battery-safe BGProcessingTask.
                 Task { await AIService.shared.unloadModels() }
                 BackgroundScanner.scheduleIfNeeded(context: context)
             default:
                 break
+            }
+        }
+        .overlay {
+            if appLock.isLocked {
+                ZStack {
+                    Color(.systemBackground).ignoresSafeArea()
+                    VStack(spacing: 16) {
+                        Image(systemName: "lock.shield.fill")
+                            .font(.system(size: 56))
+                            .foregroundStyle(DS.Palette.brand)
+                        Text("Finance Planner Locked")
+                            .font(.title3.bold())
+                        Text("Authenticate to view your private spending data.")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center)
+                            .padding(.horizontal, 32)
+                        if let err = appLock.lastError {
+                            Text(err)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .multilineTextAlignment(.center)
+                                .padding(.horizontal, 32)
+                        }
+                        Button {
+                            Task { await appLock.unlock() }
+                        } label: {
+                            Label("Unlock", systemImage: "faceid")
+                                .frame(minWidth: 160)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .controlSize(.large)
+                        .padding(.top, 8)
+                    }
+                }
             }
         }
         #if DEBUG

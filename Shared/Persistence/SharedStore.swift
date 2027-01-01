@@ -1,4 +1,5 @@
 import Foundation
+import os
 import SwiftData
 import WidgetKit
 
@@ -6,22 +7,56 @@ import WidgetKit
 nonisolated enum SharedStore {
     static let appGroup = "group.com.techiewithbeard.financeplanner"
     static let schema = Schema([LedgerEntry.self, BudgetGoal.self, TransactionEmbedding.self])
+    private static let logger = Logger(subsystem: "com.techiewithbeard.financeplanner", category: "store")
 
     static let container: ModelContainer = makeContainer()
 
     private static func makeContainer() -> ModelContainer {
-        let hasGroup = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroup) != nil
+        let groupURL = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroup)
+        if let groupURL {
+            applyFileProtection(at: groupURL)
+        }
         let config = ModelConfiguration(
             "FinancePlanner",
             schema: schema,
-            groupContainer: hasGroup ? .identifier(appGroup) : .none
+            groupContainer: groupURL != nil ? .identifier(appGroup) : .none
         )
         do {
             return try ModelContainer(for: schema, configurations: config)
         } catch {
-            // Last resort so the app/widget never crashes on launch.
+            logger.error("Persistent store failed to open; falling back to in-memory store.")
             let memory = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true)
-            return try! ModelContainer(for: schema, configurations: memory)
+            if let fallback = try? ModelContainer(for: schema, configurations: memory) {
+                return fallback
+            }
+            fatalError("Failed to create even an in-memory SwiftData ModelContainer.")
+        }
+    }
+
+    private static func applyFileProtection(at directoryURL: URL) {
+        let fm = FileManager.default
+        try? fm.setAttributes([.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication], ofItemAtPath: directoryURL.path)
+        let dbSupport = directoryURL.appendingPathComponent("Library/Application Support", isDirectory: true)
+        if fm.fileExists(atPath: dbSupport.path) {
+            try? fm.setAttributes([.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication], ofItemAtPath: dbSupport.path)
+        }
+    }
+
+    /// Minimizes lingering raw bank SMS PII in the shared App Group container.
+    /// Keeps `rawText` for 24h so duplicate Shortcuts triggers are still caught, then clears it on confirmed entries.
+    static func pruneOldRawTexts(context: ModelContext, olderThan seconds: TimeInterval = 86_400) {
+        let cutoff = Date.now.addingTimeInterval(-seconds)
+        let descriptor = FetchDescriptor<LedgerEntry>(
+            predicate: #Predicate { $0.rawText != nil && !$0.needsReview && $0.createdAt < cutoff }
+        )
+        guard let old = try? context.fetch(descriptor), !old.isEmpty else { return }
+        for entry in old {
+            entry.rawText = nil
+        }
+        do {
+            try context.save()
+        } catch {
+            logger.error("Failed to save after pruning expired rawText records.")
         }
     }
 
@@ -48,7 +83,9 @@ nonisolated extension ModelContext {
 
     /// Builds the summary for the month containing `date`.
     func monthSummary(for date: Date = .now, calendar: Calendar = .current) -> MonthSummary {
-        let interval = calendar.dateInterval(of: .month, for: date)!
+        guard let interval = calendar.dateInterval(of: .month, for: date) else {
+            return .empty(for: date)
+        }
         let entries = entries(from: interval.start, to: interval.end).map(\.snapshot)
         return BudgetCalculator.summary(for: date, entries: entries, goals: allGoalSnapshots(), calendar: calendar)
     }

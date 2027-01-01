@@ -9,9 +9,7 @@ struct SMSAutomationGuideView: View {
     private static let testSMS = "Sent Rs.150.00\nFrom Example Bank A/C *1234\nTo TEST CAFE\nOn 29/12/26\nRef 123456789012\nNot You? Call 1800000000"
 
     private var validShortcutURL: URL? {
-        let trimmed = shortcutLink.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let url = URL(string: trimmed), url.scheme == "https" else { return nil }
-        return url
+        ShortcutURLValidator.validatedURL(from: shortcutLink)
     }
 
     private let steps: [(String, String)] = [

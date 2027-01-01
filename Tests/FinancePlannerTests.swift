@@ -92,3 +92,59 @@ struct BudgetCalculatorTests {
         #expect(s.dailySafeToSpend == 0)
     }
 }
+
+struct SecurityGuardrailsTests {
+    @Test func shortcutURLValidatorAllowsOnlyICloudShortcuts() {
+        #expect(ShortcutURLValidator.validatedURL(from: "https://www.icloud.com/shortcuts/abc123") != nil)
+        #expect(ShortcutURLValidator.validatedURL(from: "https://icloud.com/shortcuts/xyz") != nil)
+        #expect(ShortcutURLValidator.validatedURL(from: "http://www.icloud.com/shortcuts/abc123") == nil)
+        #expect(ShortcutURLValidator.validatedURL(from: "https://evil.com/shortcuts/abc123") == nil)
+        #expect(ShortcutURLValidator.validatedURL(from: "https://www.icloud.com/drive/abc") == nil)
+        #expect(ShortcutURLValidator.validatedURL(from: "javascript:alert(1)") == nil)
+    }
+
+    @Test func amountGroundingDetectsHallucinations() {
+        let sms = "Sent Rs.1,450.50\nFrom Example Bank A/C *1234\nTo TEST CAFE\nOn 29/12/26"
+        #expect(ExtractedTransaction.isAmountGrounded(amount: 1450.50, in: sms) == true)
+        #expect(ExtractedTransaction.isAmountGrounded(amount: 9999.00, in: sms) == false)
+        #expect(ExtractedTransaction.isAmountGrounded(amount: -10, in: sms) == false)
+    }
+
+    @MainActor @Test func csvExporterNeutralizesFormulaInjection() {
+        let entry = LedgerEntry(amount: 100, kind: .debit, category: .other, merchant: "=HYPERLINK(\"http://evil.com\")", note: "+1+1")
+        let csv = CSVExporter.makeCSV(entries: [entry], currencyCode: "INR")
+        #expect(csv.contains("\"'=HYPERLINK"))
+        #expect(csv.contains("'+1+1"))
+    }
+
+    @Test func pledgeEngineEvaluatesWinAndMissDeterministically() {
+        let cal = Calendar(identifier: .gregorian)
+        let yesterday = cal.date(from: DateComponents(year: 2026, month: 12, day: 29, hour: 12))!
+        let today = cal.date(from: DateComponents(year: 2026, month: 12, day: 30, hour: 9))!
+        let pledge = DailyPledge(
+            dateKey: PledgeEngine.dateKey(for: yesterday, calendar: cal),
+            title: "No Cafe today",
+            reason: "Test",
+            kind: .avoidMerchant,
+            targetMerchant: "Cafe",
+            targetCategoryRaw: nil,
+            targetLimit: nil,
+            status: .active,
+            actualSpend: nil,
+            praiseMessage: nil,
+            engineUsed: "Test"
+        )
+        var winState = PledgeState(activePledge: pledge)
+        let changedWin = PledgeEngine.evaluateIfDue(state: &winState, entries: [], calendar: cal, now: today)
+        #expect(changedWin == true)
+        #expect(winState.currentStreak == 1)
+        #expect(winState.totalWins == 1)
+
+        var missState = PledgeState(activePledge: pledge)
+        let spend = EntrySnapshot(amount: 200, kind: .debit, category: .food, merchant: "Test Cafe", date: yesterday)
+        let changedMiss = PledgeEngine.evaluateIfDue(state: &missState, entries: [spend], calendar: cal, now: today)
+        #expect(changedMiss == true)
+        #expect(missState.currentStreak == 0)
+        #expect(missState.totalWins == 0)
+    }
+}

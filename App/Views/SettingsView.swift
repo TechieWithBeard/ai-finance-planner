@@ -10,6 +10,7 @@ struct SettingsView: View {
     @State private var selectedModelID = AppSettings.mlxModelID
     @State private var backgroundScanEnabled = AppSettings.backgroundScanEnabled
     @State private var backgroundScanChargingOnly = AppSettings.backgroundScanChargingOnly
+    @State private var appLockEnabled = AppSettings.appLockEnabled
     @State private var showResetConfirm = false
     @State private var exportURL: URL?
     @State private var toast: String?
@@ -29,6 +30,12 @@ struct SettingsView: View {
                         AppSettings.currencyCode = newValue
                         SharedStore.didChange()
                     }
+
+                    Toggle("Face ID / Passcode lock", isOn: $appLockEnabled)
+                        .onChange(of: appLockEnabled) { _, newValue in
+                            AppSettings.appLockEnabled = newValue
+                            if !newValue { AppLockManager.shared.lockIfEnabled() }
+                        }
 
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Mascot mood preview")

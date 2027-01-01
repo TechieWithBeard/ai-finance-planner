@@ -306,6 +306,7 @@ private struct CircularLockView: View {
                 .contentTransition(.numericText())
         }
         .gaugeStyle(.accessoryCircular)
+        .privacySensitive()
         .widgetURL(URL(string: "financeplanner://overview"))
     }
 }
@@ -331,6 +332,7 @@ private struct RectangularLockView: View {
                     .foregroundStyle(.secondary)
             }
         }
+        .privacySensitive()
         .widgetURL(URL(string: "financeplanner://overview"))
     }
 }
@@ -339,11 +341,14 @@ private struct InlineLockView: View {
     let summary: MonthSummary
 
     var body: some View {
-        if let goal = summary.goal {
-            Text("\(summary.status.mascotEmoji) \(Money.format(summary.spent, compact: true)) / \(Money.format(goal, compact: true))")
-        } else {
-            Text("\(summary.status.mascotEmoji) \(Money.format(summary.spent, compact: true)) spent")
+        Group {
+            if let goal = summary.goal {
+                Text("\(summary.status.mascotEmoji) \(Money.format(summary.spent, compact: true)) / \(Money.format(goal, compact: true))")
+            } else {
+                Text("\(summary.status.mascotEmoji) \(Money.format(summary.spent, compact: true)) spent")
+            }
         }
+        .privacySensitive()
     }
 }
 
