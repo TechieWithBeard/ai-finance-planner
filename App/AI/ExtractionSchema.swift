@@ -67,10 +67,18 @@ nonisolated struct ExtractionResult: Sendable {
 }
 
 extension ExtractedTransaction {
-    nonisolated func toParsed(sourceText: String? = nil) -> ParsedTransaction? {
+    nonisolated func toParsed(sourceText: String? = nil, referenceDate: Date = .now, calendar: Calendar = .current) -> ParsedTransaction? {
         guard isTransaction, amount.isFinite, amount > 0 else { return nil }
+        // Deterministic guard: reject future scheduled/mandate debit alerts even if the LLM slips.
+        if let sourceText, Self.isFutureOrReminderText(sourceText) {
+            return nil
+        }
         let kind: EntryKind = direction == "credit" ? .credit : .debit
-        let parsedDate = Self.parseDateString(date)
+        let parsedDate = Self.parseDateString(date, referenceDate: referenceDate, calendar: calendar)
+        // A completed transaction cannot be dated strictly after today.
+        if let parsedDate, calendar.startOfDay(for: parsedDate) > calendar.startOfDay(for: referenceDate) {
+            return nil
+        }
         let trimmedMerchant = merchant.trimmingCharacters(in: .whitespacesAndNewlines)
         let trimmedAccount = account.trimmingCharacters(in: .whitespacesAndNewlines)
         let grounded: Bool = {
@@ -86,6 +94,30 @@ extension ExtractedTransaction {
             balance: (balance.isFinite && balance > 0) ? balance : nil,
             category: SpendCategory(fuzzy: category),
             confidence: grounded ? 0.92 : 0.45)
+    }
+
+    /// Detects upcoming/scheduled/mandate debit alerts (e.g. "INR 299 will be debited on 03/01/2027").
+    nonisolated static func isFutureOrReminderText(_ rawText: String) -> Bool {
+        let lower = rawText.lowercased()
+        let futurePhrases = [
+            "will be debited",
+            "will be charged",
+            "will be deducted",
+            "will be auto-debited",
+            "will be auto debited",
+            "to be debited",
+            "scheduled debit",
+            "scheduled for",
+            "upcoming debit",
+            "upcoming payment",
+            "is due on",
+            "bill is due",
+            "payment due",
+            "e-mandate",
+            "standing instruction",
+            "mandate alert",
+        ]
+        return futurePhrases.contains { lower.contains($0) }
     }
 
     /// Deterministic source-number grounding check to defend against LLM hallucination or prompt injection.
@@ -108,7 +140,7 @@ extension ExtractedTransaction {
     }
 
     /// Parses YYYY-MM-DD and common Indian bank SMS date formats (day-first).
-    nonisolated static func parseDateString(_ raw: String) -> Date? {
+    nonisolated static func parseDateString(_ raw: String, referenceDate: Date = .now, calendar: Calendar = .current) -> Date? {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return nil }
         let formats = [
@@ -124,8 +156,8 @@ extension ExtractedTransaction {
         for fmt in formats {
             f.dateFormat = fmt
             if let d = f.date(from: trimmed) {
-                let delta = d.timeIntervalSinceNow
-                if delta < 2 * 86_400 && delta > -400 * 86_400 {
+                let delta = d.timeIntervalSince(referenceDate)
+                if delta < 30 * 86_400 && delta > -400 * 86_400 {
                     return d
                 }
             }

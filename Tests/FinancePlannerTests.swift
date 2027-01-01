@@ -117,6 +117,34 @@ struct SecurityGuardrailsTests {
         #expect(ExtractedTransaction.isAmountGrounded(amount: -10, in: sms) == false)
     }
 
+    @Test func rejectsFutureScheduledDebitAlerts() {
+        let cal = Calendar(identifier: .gregorian)
+        let today = cal.date(from: DateComponents(year: 2027, month: 1, day: 1, hour: 12))!
+        let futureSMS = "Alert: INR.299.00 will be debited on 03/01/2027 from Example Bank Card 0000 for App Subscription"
+        #expect(ExtractedTransaction.isFutureOrReminderText(futureSMS) == true)
+
+        let extracted = ExtractedTransaction(
+            isTransaction: true,
+            amount: 299,
+            direction: "debit",
+            merchant: "App Subscription",
+            category: "bills",
+            date: "2027-01-03",
+            account: "0000",
+            balance: 0
+        )
+        #expect(extracted.toParsed(sourceText: futureSMS, referenceDate: today, calendar: cal) == nil)
+        // Also rejected strictly by future date even without reminder phrasing.
+        #expect(extracted.toParsed(sourceText: "Debited INR 299", referenceDate: today, calendar: cal) == nil)
+        // Same-day completed debit still passes.
+        let completed = ExtractedTransaction(
+            isTransaction: true, amount: 299, direction: "debit",
+            merchant: "App Subscription", category: "bills",
+            date: "2027-01-01", account: "0000", balance: 0
+        )
+        #expect(completed.toParsed(sourceText: "Debited INR 299 on 01/01/2027", referenceDate: today, calendar: cal) != nil)
+    }
+
     @MainActor @Test func csvExporterNeutralizesFormulaInjection() {
         let entry = LedgerEntry(amount: 100, kind: .debit, category: .other, merchant: "=HYPERLINK(\"http://evil.com\")", note: "+1+1")
         let csv = CSVExporter.makeCSV(entries: [entry], currencyCode: "INR")
