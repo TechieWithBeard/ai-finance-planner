@@ -58,16 +58,6 @@ struct DashboardView: View {
                     }
                     .accessibilityLabel("Ask AI")
                 }
-                ToolbarItem(placement: .topBarTrailing) {
-                    Menu {
-                        Button("Scan a bill", systemImage: "doc.text.viewfinder") { router.sheet = .scan }
-                        Button("Paste bank SMS", systemImage: "message") { router.sheet = .pasteSMS }
-                        Button("Ask your spends", systemImage: "sparkles") { router.sheet = .ask }
-                        Button("Add manually", systemImage: "square.and.pencil") { router.sheet = .add }
-                    } label: {
-                        Image(systemName: "plus")
-                    }
-                }
             }
             .sheet(item: $editing) { entry in
                 NavigationStack { EntryEditorView(draft: EntryDraft(entry: entry), existing: entry) }
