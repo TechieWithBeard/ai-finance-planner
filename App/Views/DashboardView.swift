@@ -320,21 +320,29 @@ private struct CategoryBreakdown: View {
                     Text("Spending by category will appear here.").font(.subheadline).foregroundStyle(.secondary)
                 }
                 ForEach(categories) { item in
-                    VStack(alignment: .leading, spacing: 6) {
-                        HStack(spacing: DS.Spacing.xs) {
-                            DSCategoryIcon(category: item.category, size: 28)
-                            Text(item.category.title).font(.subheadline.weight(.medium))
-                            Spacer()
-                            Text(Money.format(item.spent)).font(.subheadline.weight(.bold)).monospacedDigit()
-                            if let limit = item.limit {
-                                Text("/ \(Money.format(limit, compact: true))").font(.caption).foregroundStyle(.secondary)
+                    NavigationLink {
+                        CategoryReviewView(category: item.category)
+                    } label: {
+                        VStack(alignment: .leading, spacing: 6) {
+                            HStack(spacing: DS.Spacing.xs) {
+                                DSCategoryIcon(category: item.category, size: 28)
+                                Text(item.category.title).font(.subheadline.weight(.medium)).foregroundStyle(.primary)
+                                Spacer()
+                                Text(Money.format(item.spent)).font(.subheadline.weight(.bold)).monospacedDigit().foregroundStyle(.primary)
+                                if let limit = item.limit {
+                                    Text("/ \(Money.format(limit, compact: true))").font(.caption).foregroundStyle(.secondary)
+                                }
+                                Image(systemName: "chevron.right")
+                                    .font(.caption2.bold())
+                                    .foregroundStyle(.tertiary)
+                            }
+                            if let limit = item.limit, limit > 0 {
+                                ProgressView(value: min(item.progress, 1))
+                                    .tint(item.progress > 1 ? DS.Palette.over : item.progress > 0.85 ? DS.Palette.caution : item.category.color)
                             }
                         }
-                        if let limit = item.limit, limit > 0 {
-                            ProgressView(value: min(item.progress, 1))
-                                .tint(item.progress > 1 ? DS.Palette.over : item.progress > 0.85 ? DS.Palette.caution : item.category.color)
-                        }
                     }
+                    .buttonStyle(.plain)
                 }
             }
         }

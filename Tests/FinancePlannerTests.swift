@@ -183,3 +183,27 @@ struct SecurityGuardrailsTests {
         #expect(missState.totalWins == 0)
     }
 }
+
+struct CategoryReviewerTests {
+    @MainActor @Test func aggregatesMerchantsAndRespectsTierTotals() {
+        let now = Date.now
+        let entries = [
+            EntrySnapshot(amount: 2_400, kind: .debit, category: .bills, merchant: "Electricity Board", date: now),
+            EntrySnapshot(amount: 649, kind: .debit, category: .bills, merchant: "Netflix", date: now),
+            EntrySnapshot(amount: 1_950, kind: .debit, category: .bills, merchant: "Google Gemini", date: now),
+            EntrySnapshot(amount: 500, kind: .debit, category: .food, merchant: "Cafe", date: now),
+        ]
+        let saved: [String: MerchantClassification] = [
+            "electricity board": MerchantClassification(tier: .essential, sublabel: "Electricity", isUserOverride: true),
+            "netflix": MerchantClassification(tier: .subscription, sublabel: "Streaming", isUserOverride: false),
+            "google gemini": MerchantClassification(tier: .subscription, sublabel: "AI Tool", isUserOverride: false),
+        ]
+        let merchants = CategoryReviewer.summarize(category: .bills, entries: entries, classifications: saved)
+        #expect(merchants.count == 3)
+        #expect(merchants.first?.merchant == "Electricity Board")
+        #expect(merchants.first?.isUserOverride == true)
+        let totals = CategoryReviewer.tierTotals(from: merchants)
+        #expect(totals.first(where: { $0.tier == .essential })?.total == 2_400)
+        #expect(totals.first(where: { $0.tier == .subscription })?.total == 2_599)
+    }
+}

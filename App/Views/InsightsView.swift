@@ -237,22 +237,31 @@ struct InsightsView: View {
                         .foregroundStyle(.secondary)
                 } else {
                     ForEach(snapshot.topCategories) { item in
-                        VStack(alignment: .leading, spacing: 5) {
-                            HStack(spacing: DS.Spacing.xs) {
-                                if let cat = item.category {
-                                    DSCategoryIcon(category: cat, size: 28)
+                        if let cat = item.category {
+                            NavigationLink {
+                                CategoryReviewView(category: cat)
+                            } label: {
+                                VStack(alignment: .leading, spacing: 5) {
+                                    HStack(spacing: DS.Spacing.xs) {
+                                        DSCategoryIcon(category: cat, size: 28)
+                                        Text(item.name).font(.subheadline.weight(.medium)).foregroundStyle(.primary)
+                                        Text("\(Int((item.share * 100).rounded()))%")
+                                            .font(.caption2.bold())
+                                            .foregroundStyle(.secondary)
+                                        Spacer()
+                                        Text(Money.format(item.total))
+                                            .font(.subheadline.bold())
+                                            .monospacedDigit()
+                                            .foregroundStyle(.primary)
+                                        Image(systemName: "chevron.right")
+                                            .font(.caption2.bold())
+                                            .foregroundStyle(.tertiary)
+                                    }
+                                    ProgressView(value: min(item.share, 1))
+                                        .tint(cat.color)
                                 }
-                                Text(item.name).font(.subheadline.weight(.medium))
-                                Text("\(Int((item.share * 100).rounded()))%")
-                                    .font(.caption2.bold())
-                                    .foregroundStyle(.secondary)
-                                Spacer()
-                                Text(Money.format(item.total))
-                                    .font(.subheadline.bold())
-                                    .monospacedDigit()
                             }
-                            ProgressView(value: min(item.share, 1))
-                                .tint(item.category?.color ?? DS.Palette.brand)
+                            .buttonStyle(.plain)
                         }
                     }
 
