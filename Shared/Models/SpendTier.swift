@@ -12,6 +12,17 @@ nonisolated enum SpendTier: String, Codable, CaseIterable, Identifiable, Sendabl
 
     var id: String { rawValue }
 
+    /// Categories where separating essential vs. optional/subscription spending genuinely helps.
+    /// Fixed or pass-through categories (Fuel, Rent, Transfers) stay clean without tier clutter.
+    static func supportsReview(for category: SpendCategory) -> Bool {
+        switch category {
+        case .fuel, .rent, .transfers:
+            false
+        default:
+            true
+        }
+    }
+
     /// Tiers assignable by AI or user overrides for a given category.
     /// Avoids showing irrelevant options like "Subscription" inside Groceries or Fuel.
     static func assignableCases(for category: SpendCategory) -> [SpendTier] {
@@ -58,7 +69,7 @@ nonisolated enum SpendTier: String, Codable, CaseIterable, Identifiable, Sendabl
         switch self {
         case .essential: "Essential"
         case .subscription: "Subscription"
-        case .discretionary: "Discretionary"
+        case .discretionary: "Optional"
         case .unclassified: "Unclassified"
         }
     }

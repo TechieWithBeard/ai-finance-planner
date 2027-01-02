@@ -32,11 +32,17 @@ struct CategoryReviewView: View {
         merchants.reduce(0.0) { $0 + $1.total }
     }
 
+    private var supportsReview: Bool {
+        SpendTier.supportsReview(for: category)
+    }
+
     var body: some View {
         ScrollView {
             VStack(spacing: DS.Spacing.md) {
                 summaryHeroCard
-                aiReviewCard
+                if supportsReview {
+                    aiReviewCard
+                }
                 merchantsCard
                 recentEntriesCard
             }
@@ -69,7 +75,7 @@ struct CategoryReviewView: View {
                     Spacer()
                 }
 
-                if totalSpent > 0 && !tierBreakdown.isEmpty {
+                if supportsReview && totalSpent > 0 && !tierBreakdown.isEmpty {
                     // Stacked proportional split bar
                     GeometryReader { geo in
                         HStack(spacing: 3) {
@@ -197,37 +203,39 @@ struct CategoryReviewView: View {
                                     Text("\(m.count)x")
                                         .font(.caption2)
                                         .foregroundStyle(.secondary)
-                                    if !m.sublabel.isEmpty {
-                                        Text(m.sublabel)
-                                            .font(.caption2.weight(.medium))
-                                            .padding(.horizontal, 6)
-                                            .padding(.vertical, 2)
-                                            .background(Color.secondary.opacity(0.12), in: .capsule)
-                                    }
-                                    Menu {
-                                        ForEach(SpendTier.assignableCases(for: category)) { choice in
-                                            Button {
-                                                MerchantClassificationStore.setUserOverride(
-                                                    merchant: m.merchant,
-                                                    tier: choice,
-                                                    sublabel: m.sublabel
-                                                )
-                                                classifications = MerchantClassificationStore.loadAll()
-                                            } label: {
-                                                Label(choice.title, systemImage: choice.symbol)
+                                    if supportsReview {
+                                        if !m.sublabel.isEmpty {
+                                            Text(m.sublabel)
+                                                .font(.caption2.weight(.medium))
+                                                .padding(.horizontal, 6)
+                                                .padding(.vertical, 2)
+                                                .background(Color.secondary.opacity(0.12), in: .capsule)
+                                        }
+                                        Menu {
+                                            ForEach(SpendTier.assignableCases(for: category)) { choice in
+                                                Button {
+                                                    MerchantClassificationStore.setUserOverride(
+                                                        merchant: m.merchant,
+                                                        tier: choice,
+                                                        sublabel: m.sublabel
+                                                    )
+                                                    classifications = MerchantClassificationStore.loadAll()
+                                                } label: {
+                                                    Label(choice.title, systemImage: choice.symbol)
+                                                }
                                             }
+                                        } label: {
+                                            HStack(spacing: 3) {
+                                                Image(systemName: m.tier.symbol)
+                                                    .font(.system(size: 9))
+                                                Text(m.tier.title)
+                                                    .font(.caption2.bold())
+                                            }
+                                            .padding(.horizontal, 7)
+                                            .padding(.vertical, 3)
+                                            .background(m.tier.color.opacity(0.14), in: .capsule)
+                                            .foregroundStyle(m.tier.color)
                                         }
-                                    } label: {
-                                        HStack(spacing: 3) {
-                                            Image(systemName: m.tier.symbol)
-                                                .font(.system(size: 9))
-                                            Text(m.tier.title)
-                                                .font(.caption2.bold())
-                                        }
-                                        .padding(.horizontal, 7)
-                                        .padding(.vertical, 3)
-                                        .background(m.tier.color.opacity(0.14), in: .capsule)
-                                        .foregroundStyle(m.tier.color)
                                     }
                                 }
                             }
