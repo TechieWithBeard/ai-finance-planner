@@ -63,6 +63,12 @@ struct EntryEditorView: View {
                 TextField("Note", text: $draft.note, axis: .vertical)
             }
 
+            Section {
+                Toggle("Exclude from budgets & insights", isOn: $draft.isExcluded)
+            } footer: {
+                Text("Keeps this transaction in Activity history, but excludes it from monthly totals, insights, pledges, and AI tips—ideal for pocket money or reimbursements.")
+            }
+
             if let data = draft.receiptImage, let image = UIImage(data: data) {
                 Section("Bill") {
                     Image(uiImage: image)

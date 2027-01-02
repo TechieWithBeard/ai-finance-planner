@@ -98,6 +98,23 @@ struct BudgetCalculatorTests {
         #expect(s.status == .over)
         #expect(s.dailySafeToSpend == 0)
     }
+
+    @Test func excludesPocketMoneyFromBudgetsAndInsights() {
+        let cal = Calendar(identifier: .gregorian)
+        let d = cal.date(from: DateComponents(year: 2027, month: 1, day: 2, hour: 12))!
+        let goals = [GoalSnapshot(monthKey: "2027-01", category: nil, limit: 10_000)]
+        let entries = [
+            EntrySnapshot(amount: 1_500, kind: .debit, category: .food, merchant: "Lunch", date: d, isExcluded: false),
+            EntrySnapshot(amount: 5_000, kind: .debit, category: .transfers, merchant: "Pocket Money", date: d, isExcluded: true),
+        ]
+        let summary = BudgetCalculator.summary(for: d, entries: entries, goals: goals, calendar: cal, now: d)
+        #expect(summary.spent == 1_500)
+        #expect(summary.transactionCount == 1)
+
+        let insights = InsightsCalculator.compute(entries: entries, goals: goals, calendar: cal, now: d)
+        #expect(insights.totalSpent == 1_500)
+        #expect(insights.debitCount == 1)
+    }
 }
 
 struct SecurityGuardrailsTests {

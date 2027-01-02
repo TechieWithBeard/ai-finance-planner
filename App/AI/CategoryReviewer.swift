@@ -70,7 +70,7 @@ enum CategoryReviewer {
         classifications: [String: MerchantClassification]? = nil
     ) -> [CategoryMerchantSummary] {
         let map = classifications ?? MerchantClassificationStore.loadAll()
-        let filtered = entries.filter { $0.kind == .debit && $0.category == category && $0.amount > 0 }
+        let filtered = entries.filter { !$0.isExcluded && $0.kind == .debit && $0.category == category && $0.amount > 0 }
         let grouped = Dictionary(grouping: filtered) { e in
             let m = e.merchant.trimmingCharacters(in: .whitespacesAndNewlines)
             return m.isEmpty ? "Unnamed \(category.shortTitle)" : m

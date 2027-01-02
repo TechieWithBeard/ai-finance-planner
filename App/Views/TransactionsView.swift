@@ -43,6 +43,13 @@ struct TransactionsView: View {
                                         }
                                         .tint(.green)
                                     }
+                                    Button(entry.isExcluded ? "Include" : "Exclude",
+                                           systemImage: entry.isExcluded ? "eye" : "eye.slash") {
+                                        entry.isExcluded.toggle()
+                                        try? context.save()
+                                        SharedStore.didChange()
+                                    }
+                                    .tint(entry.isExcluded ? .blue : .orange)
                                 }
                         }
                     } header: {

@@ -16,6 +16,7 @@ nonisolated final class LedgerEntry {
     var accountHint: String?
     var needsReview: Bool = false
     var confidence: Double = 1
+    var isExcluded: Bool = false
     var createdAt: Date = Date.now
     @Attribute(.externalStorage) var receiptImage: Data?
 
@@ -31,6 +32,7 @@ nonisolated final class LedgerEntry {
         accountHint: String? = nil,
         needsReview: Bool = false,
         confidence: Double = 1,
+        isExcluded: Bool = false,
         receiptImage: Data? = nil
     ) {
         self.amount = amount
@@ -44,6 +46,7 @@ nonisolated final class LedgerEntry {
         self.accountHint = accountHint
         self.needsReview = needsReview
         self.confidence = confidence
+        self.isExcluded = isExcluded
         self.receiptImage = receiptImage
     }
 
@@ -65,7 +68,7 @@ nonisolated final class LedgerEntry {
     var displayTitle: String { merchant.isEmpty ? category.title : merchant }
 
     var snapshot: EntrySnapshot {
-        EntrySnapshot(amount: amount, kind: kind, category: category, merchant: merchant, date: date)
+        EntrySnapshot(amount: amount, kind: kind, category: category, merchant: merchant, date: date, isExcluded: isExcluded)
     }
 }
 
@@ -93,6 +96,7 @@ nonisolated struct EntrySnapshot: Sendable, Hashable {
     var category: SpendCategory
     var merchant: String
     var date: Date
+    var isExcluded: Bool = false
 }
 
 nonisolated struct GoalSnapshot: Sendable, Hashable {

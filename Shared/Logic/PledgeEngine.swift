@@ -22,7 +22,7 @@ nonisolated enum PledgeEngine {
 
         // Gather all debit entries from that pledge's calendar day.
         let dayEntries = entries.filter {
-            $0.kind == .debit && dateKey(for: $0.date, calendar: calendar) == pledge.dateKey
+            !$0.isExcluded && $0.kind == .debit && dateKey(for: $0.date, calendar: calendar) == pledge.dateKey
         }
 
         let (won, actualSpend): (Bool, Double) = {

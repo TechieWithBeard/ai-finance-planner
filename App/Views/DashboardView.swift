@@ -365,6 +365,14 @@ struct EntryRow: View {
                             .font(.caption)
                             .foregroundStyle(DS.Palette.caution)
                     }
+                    if entry.isExcluded {
+                        Text("Excluded")
+                            .font(.caption2.bold())
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(Color.secondary.opacity(0.14), in: .capsule)
+                            .foregroundStyle(.secondary)
+                    }
                 }
                 HStack(spacing: 4) {
                     Image(systemName: entry.source.symbol)
@@ -381,7 +389,8 @@ struct EntryRow: View {
             Text((entry.kind == .credit ? "+" : "−") + Money.format(entry.amount))
                 .font(.system(.subheadline, design: .rounded, weight: .bold))
                 .monospacedDigit()
-                .foregroundStyle(entry.kind == .credit ? DS.Palette.onTrack : .primary)
+                .strikethrough(entry.isExcluded, color: .secondary)
+                .foregroundStyle(entry.isExcluded ? .secondary : (entry.kind == .credit ? DS.Palette.onTrack : .primary))
         }
         .contentShape(.rect)
     }

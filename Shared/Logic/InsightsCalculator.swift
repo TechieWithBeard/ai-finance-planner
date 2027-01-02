@@ -99,7 +99,7 @@ nonisolated enum InsightsCalculator {
         calendar: Calendar = .current,
         now: Date = .now
     ) -> InsightsSnapshot {
-        let debits = entries.filter { $0.kind == .debit && $0.amount > 0 }
+        let debits = entries.filter { !$0.isExcluded && $0.kind == .debit && $0.amount > 0 }
         let totalSpent = debits.reduce(0.0) { $0 + $1.amount }
 
         // Time-of-day buckets (exclude exact 00:00:00 date-only SMS/receipt entries so Night isn't skewed).

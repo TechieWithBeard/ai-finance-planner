@@ -78,7 +78,7 @@ nonisolated enum BudgetCalculator {
     ) -> MonthSummary {
         let key = MonthKey.key(for: date, calendar: calendar)
         let interval = calendar.dateInterval(of: .month, for: date)!
-        let monthEntries = entries.filter { $0.date >= interval.start && $0.date < interval.end }
+        let monthEntries = entries.filter { !$0.isExcluded && $0.date >= interval.start && $0.date < interval.end }
         let debits = monthEntries.filter { $0.kind == .debit }
         let spent = debits.reduce(0) { $0 + $1.amount }
         let income = monthEntries.filter { $0.kind == .credit }.reduce(0) { $0 + $1.amount }

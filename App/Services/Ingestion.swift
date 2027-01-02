@@ -14,6 +14,7 @@ struct EntryDraft {
     var accountHint: String?
     var receiptImage: Data?
     var confidence: Double = 1
+    var isExcluded: Bool = false
     var engineUsed: String?
 
     var amount: Double? { Money.parse(amountText) }
@@ -46,6 +47,7 @@ struct EntryDraft {
         accountHint = entry.accountHint
         receiptImage = entry.receiptImage
         confidence = entry.confidence
+        isExcluded = entry.isExcluded
     }
 
     func apply(to entry: LedgerEntry) {
@@ -56,6 +58,7 @@ struct EntryDraft {
         entry.note = note
         entry.date = date
         entry.receiptImage = receiptImage
+        entry.isExcluded = isExcluded
         entry.needsReview = false
         entry.confidence = 1
     }
@@ -65,7 +68,7 @@ struct EntryDraft {
         return LedgerEntry(amount: amount, kind: kind, category: category,
                            merchant: merchant.trimmingCharacters(in: .whitespaces), note: note, date: date,
                            source: source, rawText: rawText, accountHint: accountHint, needsReview: false,
-                           confidence: 1, receiptImage: receiptImage)
+                           confidence: 1, isExcluded: isExcluded, receiptImage: receiptImage)
     }
 }
 

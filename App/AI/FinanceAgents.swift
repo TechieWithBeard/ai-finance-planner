@@ -65,9 +65,10 @@ enum FinanceAgentOrchestrator {
         _ = LocalVectorStore.syncIndex(context: context)
 
         let allEntries = (try? context.fetch(FetchDescriptor<LedgerEntry>(sortBy: [SortDescriptor(\.date, order: .reverse)]))) ?? []
-        let byID = Dictionary(uniqueKeysWithValues: allEntries.map { ($0.id, $0) })
+        let activeEntries = allEntries.filter { !$0.isExcluded }
+        let byID = Dictionary(uniqueKeysWithValues: activeEntries.map { ($0.id, $0) })
         let snapshot = LedgerSnapshot(
-            rows: allEntries.map {
+            rows: activeEntries.map {
                 LedgerSnapshot.Row(
                     id: $0.id, amount: $0.amount, kind: $0.kind, category: $0.category,
                     merchant: $0.merchant, note: $0.note, date: $0.date
