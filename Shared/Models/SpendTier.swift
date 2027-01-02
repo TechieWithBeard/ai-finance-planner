@@ -12,8 +12,47 @@ nonisolated enum SpendTier: String, Codable, CaseIterable, Identifiable, Sendabl
 
     var id: String { rawValue }
 
-    /// Tiers assignable by AI or user overrides.
-    static var assignableCases: [SpendTier] { [.essential, .subscription, .discretionary] }
+    /// Tiers assignable by AI or user overrides for a given category.
+    /// Avoids showing irrelevant options like "Subscription" inside Groceries or Fuel.
+    static func assignableCases(for category: SpendCategory) -> [SpendTier] {
+        switch category {
+        case .bills, .entertainment, .education, .health, .other:
+            [.essential, .subscription, .discretionary]
+        case .groceries, .food, .shopping, .transport, .fuel, .rent, .travel, .transfers:
+            [.essential, .discretionary]
+        }
+    }
+
+    static func reviewSubtitle(for category: SpendCategory) -> String {
+        switch category {
+        case .bills:
+            "Separate must-have utilities (electricity, broadband, mobile) from reviewable subscriptions (Netflix, Gemini)."
+        case .entertainment:
+            "Separate ongoing streaming or gaming subscriptions from one-off outings and tickets."
+        case .education:
+            "Separate essential tuition or courses from optional books, apps, or learning subscriptions."
+        case .health:
+            "Separate essential medical or pharmacy needs from ongoing wellness or gym plans."
+        case .groceries:
+            "Separate everyday staples from optional snack or convenience orders inside Groceries."
+        case .food:
+            "Separate regular meals from optional delivery or treat orders inside Food & Dining."
+        case .shopping:
+            "Separate practical replacements and needs from impulse or lifestyle buys inside Shopping."
+        case .transport:
+            "Separate regular work commutes from optional cab rides inside Transport."
+        case .fuel:
+            "Separate regular commute fuel from optional road-trip or weekend fill-ups."
+        case .rent:
+            "Mark core housing rent or maintenance vs. optional add-ons."
+        case .travel:
+            "Separate necessary work or family trips from optional leisure travel."
+        case .transfers:
+            "Separate fixed family or loan transfers from discretionary personal transfers."
+        case .other:
+            "Separate essential needs from reviewable subscriptions or optional spending inside Other."
+        }
+    }
 
     var title: String {
         switch self {

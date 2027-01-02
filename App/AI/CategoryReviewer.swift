@@ -126,13 +126,16 @@ enum CategoryReviewer {
             return "- \(m.merchant): \(Money.format(m.total)) (\(m.count)x)\(overrideNote)"
         }.joined(separator: "\n")
 
+        let allowedTiers = SpendTier.assignableCases(for: category)
+        let allowedText = allowedTiers.map(\.rawValue).joined(separator: ", ")
         let categoryTotal = merchants.reduce(0.0) { $0 + $1.total }
         let prompt = """
             Category: \(category.title)
+            Allowed tiers for this category: \(allowedText)
             Verified total: \(Money.format(categoryTotal))
             Merchants:
             \(listText)
-            Classify every merchant and provide a crisp headline plus 0–2 review tips (ONLY for subscription or discretionary items).
+            Classify every merchant using ONLY the allowed tiers and provide a crisp headline plus 0–2 review tips (ONLY for subscription or discretionary items).
             """
 
         do {
@@ -153,8 +156,11 @@ enum CategoryReviewer {
                 throw AIService.AIError.noModelReady
             }
 
-            let tags = output.items.map { item in
-                (merchant: item.merchant, tier: SpendTier(fuzzy: item.tier), sublabel: item.sublabel)
+            let tags = output.items.map { item -> (merchant: String, tier: SpendTier, sublabel: String) in
+                let rawTier = SpendTier(fuzzy: item.tier)
+                // Clamp AI output to this category's valid tiers (e.g., never mark Blinkit as "Subscription").
+                let safeTier = allowedTiers.contains(rawTier) ? rawTier : .discretionary
+                return (merchant: item.merchant, tier: safeTier, sublabel: item.sublabel)
             }
             MerchantClassificationStore.applyAIClassifications(tags)
 

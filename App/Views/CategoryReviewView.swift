@@ -168,7 +168,7 @@ struct CategoryReviewView: View {
                             .foregroundStyle(.secondary)
                     }
                 } else {
-                    Text("Separate **essential** needs (like electricity or broadband) from **reviewable subscriptions** (like Netflix or Gemini) inside \(category.title).")
+                    Text(SpendTier.reviewSubtitle(for: category))
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }
@@ -205,7 +205,7 @@ struct CategoryReviewView: View {
                                             .background(Color.secondary.opacity(0.12), in: .capsule)
                                     }
                                     Menu {
-                                        ForEach(SpendTier.assignableCases) { choice in
+                                        ForEach(SpendTier.assignableCases(for: category)) { choice in
                                             Button {
                                                 MerchantClassificationStore.setUserOverride(
                                                     merchant: m.merchant,
